@@ -27,7 +27,7 @@ jobs:
         run: pip install -e ".[dev,docs]"
 
       - name: Run tests
-        run: pytest tests/ -v --tb=short
+        run: pytest tests/ -v --tb=short --cov=temporal_networks --cov-report=term --cov-fail-under=80
 
       - name: Run ruff
         run: ruff check temporal_networks/ examples/ benchmarks/

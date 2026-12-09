@@ -3,6 +3,7 @@
 [![PyPI version](https://badge.fury.io/py/temporal-networks.svg)](https://pypi.org/project/temporal-networks/)
 [![CI](https://github.com/cadrianas/temporal_networks/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/cadrianas/temporal_networks/actions/workflows/tests.yml?query=branch%3Amain)
 [![Documentation Status](https://readthedocs.org/projects/temporal-networks/badge/?version=latest)](https://temporal-networks.readthedocs.io)
+[![Python 3.11–3.14](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://github.com/cadrianas/temporal_networks/blob/main/pyproject.toml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 A Python package for analyzing temporal network evolution with automatic
@@ -105,10 +106,11 @@ No files are written unless you pass `save_path`.
 | Function | Description |
 |---|---|
 | `network_properties()` | Structural metrics (density, diameter, clustering, …) per snapshot |
-| `calculate_centralities()` | 13 centrality measures tracked over time |
+| `calculate_centralities()` | 10 node centrality measures tracked over time |
 | `communities_measures()` | 7 community detection algorithms with evolution tracking |
 | `vertex_properties()` | Single-node property trajectory |
 | `compute_edge_dynamics()` | Formation and dissolution counts between consecutive snapshots |
+| `edge_formation()` / `edge_dissolution()` | Edges gained or lost per step, with optional plot |
 
 ### Temporal structure
 
@@ -119,13 +121,42 @@ No files are written unless you pass `save_path`.
 | `inter_event_times()` | Inter-event intervals (in inferred time units) per edge or node |
 | `burstiness_coefficient()` | Goh–Barabási B ∈ [−1, 1] per edge or node |
 
+### Time-respecting paths
+
+Paths may use at most one edge per snapshot and, by default, cannot cross a
+detected gap (`cross_gaps=False`).
+
+| Function | Description |
+|---|---|
+| `temporal_reachability()` | Which node pairs are reachable, and the first arrival |
+| `temporal_distances()` | Time-respecting latency (in snapshot steps) for every pair |
+| `temporal_closeness()` | Harmonic temporal closeness per node |
+| `temporal_efficiency()` | Global temporal efficiency of the sequence |
+| `temporal_betweenness()` | Per-node betweenness over time-respecting paths |
+
+### Change points and communities over time
+
+| Function | Description |
+|---|---|
+| `detect_change_points()` | Change points in metric time series (`zscore`, `diff`, or `pelt` via `ruptures`); pass `gap_info` to keep each continuous segment separate |
+| `flag_anomalous_snapshots()` | Structurally anomalous snapshots in a graph sequence |
+| `track_communities()` | Match communities across snapshots; label birth, death, merge and split |
+
 ### Utilities
 
 | Function | Description |
 |---|---|
 | `detect_temporal_gaps()` | Standalone gap analysis and reporting |
 
-See the [API reference](https://temporal-networks.readthedocs.io/api) for
+### Plotting
+
+| Function | Description |
+|---|---|
+| `plot_edge_dynamics()` | Gap-aware line plot of edge formation or dissolution |
+| `plot_community_lineage()` | Timeline of community lineages across snapshots |
+| `plot_community_evolution()` | Interactive Plotly animation of communities per snapshot |
+
+See the [API reference](https://temporal-networks.readthedocs.io/en/latest/api.html) for
 full parameter documentation.
 
 ## Gap handling
@@ -219,7 +250,11 @@ If you use `temporal_networks` in your research, please cite:
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 instructions on setting up a development environment and running the test
-suite locally.
+suite locally. Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+The test suite covers 84% of the package's statements; CI fails if coverage
+drops below 80%.
 
 ## License
 
