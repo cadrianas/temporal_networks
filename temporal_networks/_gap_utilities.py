@@ -520,10 +520,10 @@ def _generate_gap_report_text(graph_labels: List[str], gaps: List[GapDict],
     ]
 
     if not has_gaps:
-        lines.append("\n✓ Data is CONTINUOUS (no gaps detected)")
+        lines.append("\nData is CONTINUOUS (no gaps detected)")
         lines.append("  All observations are sequential with no missing periods.")
     else:
-        lines.append(f"\n⚠ Data has GAPS: {len(gaps)} gap(s) detected\n")
+        lines.append(f"\nWARNING: Data has GAPS: {len(gaps)} gap(s) detected\n")
 
         for i, gap in enumerate(gaps, 1):
             lines.append(f"  Gap #{i}:")
@@ -534,18 +534,18 @@ def _generate_gap_report_text(graph_labels: List[str], gaps: List[GapDict],
     lines.append("Impact on Temporal Visualization:")
     if has_gaps:
         lines.append(
-            "  ✓ Plots show SEPARATE LINE SEGMENTS for each "
+            "  - Plots show SEPARATE LINE SEGMENTS for each "
             "continuous period")
-        lines.append("  ✓ No lines are drawn across gaps")
-        lines.append("  ✓ Visual breaks indicate where data is missing")
+        lines.append("  - No lines are drawn across gaps")
+        lines.append("  - Visual breaks indicate where data is missing")
         lines.append("\nPossible causes for gaps:")
         lines.append("  - Seasonal operation (system open only part of year)")
         lines.append("  - System maintenance or downtime")
         lines.append("  - Data collection interruptions")
         lines.append("  - Multi-phase study (Phase 1, break, Phase 2)")
     else:
-        lines.append("  ✓ Plots show CONTINUOUS LINES connecting all points")
-        lines.append("  ✓ All time periods are represented sequentially")
+        lines.append("  - Plots show CONTINUOUS LINES connecting all points")
+        lines.append("  - All time periods are represented sequentially")
 
     lines.append("\n" + "=" * 80)
     return "\n".join(lines)

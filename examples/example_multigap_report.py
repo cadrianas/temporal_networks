@@ -398,7 +398,7 @@ def main() -> None:
     print(f"\nAll files saved under: {os.path.abspath(outdir)}")
     files = sorted(os.listdir(outdir))
     print(f"({len(files)} files): {files}")
-    print("Done. ✅")
+    print("Done. [OK]")
 
 
 if __name__ == "__main__":

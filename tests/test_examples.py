@@ -48,6 +48,11 @@ def _run_example(script: str, cwd: Path) -> subprocess.CompletedProcess:
         part for part in (str(REPO_ROOT), env.get("PYTHONPATH", "")) if part
     )
     env["MPLBACKEND"] = "Agg"
+    # Windows consoles and redirected output often use a legacy code page
+    # (cp1252, cp437) that cannot encode symbols such as check marks, and
+    # printing one raises UnicodeEncodeError. Requiring plain ASCII output
+    # here catches that on every platform.
+    env["PYTHONIOENCODING"] = "ascii"
 
     return subprocess.run(
         [sys.executable, str(EXAMPLES_DIR / script)],

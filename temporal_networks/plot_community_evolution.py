@@ -48,10 +48,12 @@ def plot_community_evolution(graphs: List[ig.Graph],
     output_file : str, optional
         Filename for saving the HTML animation (default: "community_evolution.html")
     seed : int, optional
-        Seed for the random node positions used when graphs carry no
-        "x"/"y" vertex attributes. Positions come from a local RNG, so the
-        global ``random`` module state is never touched. If None (default),
-        positions differ between runs.
+        Seed for community detection and for the random node positions used
+        when graphs carry no "x"/"y" vertex attributes. Positions come from a
+        local RNG; detection seeds igraph's generator for the duration of the
+        call and then restores igraph's default (Python's :mod:`random`
+        module). If None (default), communities and positions can differ
+        between runs.
 
     Returns
     -------
@@ -86,7 +88,8 @@ def plot_community_evolution(graphs: List[ig.Graph],
     # Validate inputs
     validate_and_setup_graphs(graphs)
 
-    communities_list, algo_name = _detect_communities(graphs, community_algorithm)
+    communities_list, algo_name = _detect_communities(graphs, community_algorithm,
+                                                    seed=seed)
 
     rng = random.Random(seed)
     frames = _create_animation_frames(graphs, communities_list, rng)
@@ -238,7 +241,7 @@ def _create_animation_layout(algo_name: str, frames: List[go.Frame]) -> go.Layou
                             "frame": {"duration": 500, "redraw": True},
                             "fromcurrent": True,
                         }],
-                        "label": "▶ Play",
+                        "label": "Play",
                         "method": "animate"
                     },
                     {
@@ -246,7 +249,7 @@ def _create_animation_layout(algo_name: str, frames: List[go.Frame]) -> go.Layou
                             "frame": {"duration": 0, "redraw": True},
                             "mode": "immediate",
                         }],
-                        "label": "⏸ Pause",
+                        "label": "Pause",
                         "method": "animate"
                     },
                     {
@@ -254,7 +257,7 @@ def _create_animation_layout(algo_name: str, frames: List[go.Frame]) -> go.Layou
                             "frame": {"duration": 0, "redraw": True},
                             "mode": "immediate",
                         }],
-                        "label": "⏮ Restart",
+                        "label": "Restart",
                         "method": "animate"
                     }
                 ],

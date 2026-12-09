@@ -33,7 +33,7 @@ What this example demonstrates
                                  the resumption of tracing for one
   - ``temporal_reachability``    who could have been infected, with and
                                  without assuming the unobserved period
-                                 away — checked against the model's true
+                                 away - checked against the model's true
                                  infection set
   - ``temporal_efficiency``      how fast the contact network spreads
   - ``temporal_betweenness``     which agents broker transmission
@@ -332,8 +332,8 @@ def main() -> None:
           "everyone the\n  index case could have reached along "
           "time-respecting contacts, whether or\n  not the disease "
           "actually took that route.")
-    print(f"\n  With cross_gaps=True the bound is {len(reach_loose)} — "
-          f"most of the population —\n  because paths are allowed to run "
+    print(f"\n  With cross_gaps=True the bound is {len(reach_loose)} - "
+          f"most of the population -\n  because paths are allowed to run "
           f"straight through fifteen days nobody\n  observed. The default "
           f"bound of {len(reach_strict)} rests only on contacts that were "
           f"actually\n  recorded. In this run the true outbreak reached "

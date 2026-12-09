@@ -122,9 +122,9 @@ for i in range(12):
     g = create_hub_network(n_nodes=15, n_hubs=3, hub_connectivity=0.65,
                            random_edges=7, seed=100 + i)
     graphs_continuous.append(g)
-    print(f"  ✓ {labels_continuous[i]}: {g.vcount()} nodes, {g.ecount()} edges")
+    print(f"  [OK] {labels_continuous[i]}: {g.vcount()} nodes, {g.ecount()} edges")
 
-print(f"\n✓ Created {len(graphs_continuous)} continuous temporal networks")
+print(f"\n[OK] Created {len(graphs_continuous)} continuous temporal networks")
 
 print("\n" + "-" * 70)
 print("SCENARIO B: GAPPED DATA (seasonal with operational gap)")
@@ -144,7 +144,7 @@ for i, label in enumerate(operation_1_labels):
                            random_edges=8, seed=200 + i)
     graphs_gapped.append(g)
     labels_gapped.append(label)
-    print(f"    ✓ {label}: {g.vcount()} nodes, {g.ecount()} edges")
+    print(f"    [OK] {label}: {g.vcount()} nodes, {g.ecount()} edges")
 
 print("\n  [GAP: September-October: No data (system closed/unavailable)]")
 
@@ -156,9 +156,9 @@ for i, label in enumerate(operation_2_labels):
                            random_edges=7, seed=206 + i)
     graphs_gapped.append(g)
     labels_gapped.append(label)
-    print(f"    ✓ {label}: {g.vcount()} nodes, {g.ecount()} edges")
+    print(f"    [OK] {label}: {g.vcount()} nodes, {g.ecount()} edges")
 
-print(f"\n✓ Created {len(graphs_gapped)} gapped temporal networks "
+print(f"\n[OK] Created {len(graphs_gapped)} gapped temporal networks "
       f"with gap between periods")
 
 # ============================================================================
@@ -177,7 +177,7 @@ props_continuous = network_properties(
     visualisation=True  # Creates PDF plots - should show continuous line
 )
 
-print("✓ Network properties computed for continuous data")
+print("[OK] Network properties computed for continuous data")
 print("\nPlot will show: Unbroken temporal line (Jan-Dec)")
 print("All 12 data points connected sequentially")
 
@@ -197,7 +197,7 @@ props_gapped = network_properties(
     visualisation=True  # Creates PDF plots - should show gap!
 )
 
-print("✓ Network properties computed for gapped data")
+print("[OK] Network properties computed for gapped data")
 print("\nPlot will show: Two separate temporal segments with GAP in between")
 print("  - Segment 1: Mar-Aug (6 points)")
 print("  - [GAP: Sep-Oct missing]")
@@ -251,7 +251,7 @@ print("  Pattern: No gaps (every month)")
 
 print("\nGAPPED DATA:")
 print(f"  Period 1: {labels_gapped[0]} to {labels_gapped[5]}")
-print(f"  [GAP: {labels_gapped[5]} → {labels_gapped[6]}]")
+print(f"  [GAP: {labels_gapped[5]} -> {labels_gapped[6]}]")
 print(f"  Period 2: {labels_gapped[6]} to {labels_gapped[-1]}")
 print(f"  Number of observations: {len(labels_gapped)}")
 print("  Pattern: 6 months + gap + 4 months")
@@ -269,7 +269,7 @@ centralities_continuous = calculate_centralities(
     filename="./plots/continuous/synthetic_continuous_centralities.csv"  # Full path
 )
 
-print(f"\n✓ Centralities computed for {len(centralities_continuous)} "
+print(f"\n[OK] Centralities computed for {len(centralities_continuous)} "
       f"node-time combinations")
 print("\nMost central nodes (first and last months) - Continuous Data:")
 
@@ -296,7 +296,7 @@ centralities_gapped = calculate_centralities(
     filename="./plots/gapped/synthetic_gapped_centralities.csv"  # Full path
 )
 
-print(f"\n✓ Centralities computed for {len(centralities_gapped)} "
+print(f"\n[OK] Centralities computed for {len(centralities_gapped)} "
       f"node-time combinations")
 print("\nMost central nodes - Gapped Data:")
 print("  Before gap (Aug) and after gap (Nov):")
@@ -338,7 +338,7 @@ communities_gapped = communities_measures(
     visualisation=True
 )
 
-print("\n✓ Communities detected using Louvain, Leiden, and Walktrap")
+print("\n[OK] Communities detected using Louvain, Leiden, and Walktrap")
 print("\nImportant: The resulting plots show two separate temporal segments")
 print("with a visual gap representing the Sep-Oct closure period.")
 
@@ -365,7 +365,7 @@ edge_dissolution_continuous = edge_dissolution(
     save_path="./plots/continuous/"  # SEPARATE FOLDER
 )
 
-print("\n✓ Edge dynamics computed for continuous data")
+print("\n[OK] Edge dynamics computed for continuous data")
 print("  The plots show continuous time series (Jan-Dec)")
 
 # ============================================================================
@@ -391,7 +391,7 @@ edge_dissolution_gapped = edge_dissolution(
     save_path="./plots/gapped/"  # SEPARATE FOLDER
 )
 
-print("\n✓ Edge dynamics computed for gapped data")
+print("\n[OK] Edge dynamics computed for gapped data")
 print("\nKey observations at the gap boundary:")
 
 # Calculate edge changes around the gap
@@ -404,7 +404,7 @@ edges_nov = set([(e.source, e.target) for e in g_nov.es])
 new_edges = edges_nov - edges_aug
 lost_edges = edges_aug - edges_nov
 
-print("\n  Aug → [GAP: Sep-Oct] → Nov (3-month operational break):")
+print("\n  Aug -> [GAP: Sep-Oct] -> Nov (3-month operational break):")
 print(f"    Routes that were lost during shutdown: {len(lost_edges)}")
 print(f"    New routes when reopening: {len(new_edges)}")
 print("    This 3-month gap is correctly represented in plots")
@@ -463,7 +463,7 @@ vertex_props_gapped = vertex_properties(
     visualisation=True
 )
 
-print(f"\n✓ Properties of {node_to_track} tracked across gapped timeline")
+print(f"\n[OK] Properties of {node_to_track} tracked across gapped timeline")
 print("  Timeline: Mar-Aug, [GAP], Nov-Feb")
 print("\nVertex properties show:")
 print("  - Behavior during Operation 1 (Mar-Aug)")
@@ -529,14 +529,14 @@ GAPPED DATA (Mar-Aug + 3-month gap + Nov-Feb)
 WHY GAP PRESERVATION MATTERS
 ================================================================================
 
-❌ WRONG APPROACH: Plotting through the gap
-   If you plot Mar→Aug→Nov as a continuous line, you falsely imply that
+[FAIL] WRONG APPROACH: Plotting through the gap
+   If you plot Mar->Aug->Nov as a continuous line, you falsely imply that
    the system operated continuously through Sep-Oct. This misleads analysis
    of network properties and temporal trends.
 
-✅ CORRECT APPROACH: Preserving the gap
+[OK] CORRECT APPROACH: Preserving the gap
    Our package preserves gaps by respecting the temporal labels. When labels
-   show a gap (Aug → Nov with no Sep-Oct), the plots show a visual break.
+   show a gap (Aug -> Nov with no Sep-Oct), the plots show a visual break.
    This accurately represents reality.
 
 CRITICAL FOR:
@@ -552,11 +552,11 @@ KEY FEATURE IMPLEMENTED
 
 The temporal_networks package handles gaps through the graph_labels parameter:
 
-✓ Labels encode temporal information (YYYY-MM format)
-✓ Plotting functions recognize temporal gaps
-✓ Gaps appear as visual discontinuities in output
-✓ No artificial smoothing or interpolation
-✓ Allows realistic analysis of gapped systems
+[OK] Labels encode temporal information (YYYY-MM format)
+[OK] Plotting functions recognize temporal gaps
+[OK] Gaps appear as visual discontinuities in output
+[OK] No artificial smoothing or interpolation
+[OK] Allows realistic analysis of gapped systems
 
 USAGE PATTERN:
 
@@ -590,11 +590,11 @@ Gapped Network (seasonal closure):
 
 Example - Bike sharing & disease transmission:
   - Apr-Oct: Bike-sharing operates, people travel between stations
-    → Network pathways enable transmission
+    -> Network pathways enable transmission
   - Nov-Mar: System closed, people use other transport
-    → Different disease transmission pathways (buses, cars, walking)
+    -> Different disease transmission pathways (buses, cars, walking)
   - Apr (reopening): Network re-activates
-    → Disease dynamics change as bike pathways reopen
+    -> Disease dynamics change as bike pathways reopen
 
 Correctly preserving gaps ensures accurate risk assessment.
 
@@ -604,7 +604,7 @@ print("\n" + "=" * 70)
 print("Output files created (CONTINUOUS vs GAPPED - saved separately)")
 print("=" * 70)
 print("""
-═══════════════════════════════════════════════════════════════════════════════
+===============================================================================
 
 CONTINUOUS DATA (12 months, no gaps):
   Location: ./plots/continuous/
@@ -618,13 +618,13 @@ CONTINUOUS DATA (12 months, no gaps):
     - Number of Edges.pdf          (12 connected points)
     - Density.pdf                  (12 connected points)
     - ... and other metrics
-    - edges_formed.pdf             (11 data points: Jan→Feb, Feb→Mar, etc.)
+    - edges_formed.pdf             (11 data points: Jan->Feb, Feb->Mar, etc.)
     - edges_dissolved.pdf          (11 data points)
 
   Key feature: X-axis shows all 12 months in unbroken sequence
                Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
 
-═══════════════════════════════════════════════════════════════════════════════
+===============================================================================
 
 GAPPED DATA (Mar-Aug + 3-month gap + Nov-Feb):
   Location: ./plots/gapped/
@@ -653,25 +653,25 @@ GAPPED DATA (Mar-Aug + 3-month gap + Nov-Feb):
                The missing Sep-Oct is VISUALLY OBVIOUS in the plots
                This accurately represents the 3-month operational closure
 
-═══════════════════════════════════════════════════════════════════════════════
+===============================================================================
 
 WHAT THIS DEMONSTRATES:
-  ✓ Gap handling is NOT a bug - it's a FEATURE
-  ✓ Plots for gapped data show the gap explicitly
-  ✓ No false continuity is implied
-  ✓ Temporal structure is preserved accurately
-  ✓ Real-world scenarios (seasonal closures, maintenance windows) work correctly
+  [OK] Gap handling is NOT a bug - it's a FEATURE
+  [OK] Plots for gapped data show the gap explicitly
+  [OK] No false continuity is implied
+  [OK] Temporal structure is preserved accurately
+  [OK] Real-world scenarios (seasonal closures, maintenance windows) work correctly
 
 COMPARE THE PDF FILES:
   1. Open continuous/Number of Edges.pdf
-     → See 12 points in smooth sequence (Jan→Dec)
+     -> See 12 points in smooth sequence (Jan->Dec)
 
   2. Open gapped/Number of Edges.pdf
-     → See 6 points (Mar→Aug), gap, then 4 points (Nov→Feb)
-     → Notice the x-axis label jump between August and November
+     -> See 6 points (Mar->Aug), gap, then 4 points (Nov->Feb)
+     -> Notice the x-axis label jump between August and November
 
 This visual difference proves the gap handling works!
 """)
 
-print("\n✓ Example complete!")
+print("\n[OK] Example complete!")
 print("=" * 70)

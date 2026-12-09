@@ -105,5 +105,46 @@ class TestCommunitiesMeasuresDirected(unittest.TestCase):
         self.assertIn("leiden", results)
 
 
+
+class TestCommunityContent(unittest.TestCase):
+    """Check what the algorithms return, not just that they run."""
+
+    def setUp(self):
+        self.labels = ["2024-01", "2024-02"]
+        self.graphs = [ig.Graph.Famous("Zachary") for _ in self.labels]
+
+    def test_leiden_finds_modular_structure_not_singletons(self):
+        # igraph's community_leiden defaults to CPM with resolution=1, which
+        # puts each of the 34 karate-club members in its own community.
+        res = _quiet(graphs=self.graphs, graph_labels=self.labels,
+                     algorithms=["leiden"], visualisation=False, seed=1)
+        n_comms = res["leiden"].groupby("Graph")["Community"].nunique()
+        for n in n_comms:
+            self.assertGreaterEqual(n, 2)
+            self.assertLessEqual(n, 6)
+
+    def test_seed_makes_stochastic_algorithms_reproducible(self):
+        ig.set_random_number_generator(__import__("random").Random(3))
+        graphs = [ig.Graph.Erdos_Renyi(60, 0.08) for _ in range(4)]
+        labels = ["2024-01", "2024-02", "2024-03", "2024-04"]
+        algos = ["louvain", "leiden", "label_prop", "infomap"]
+        runs = [_quiet(graphs=graphs, graph_labels=labels, algorithms=algos,
+                       visualisation=False, seed=7) for _ in range(2)]
+        for algo in algos:
+            pd.testing.assert_frame_equal(runs[0][algo], runs[1][algo])
+
+    def test_seed_restores_default_igraph_rng(self):
+        import random
+        _quiet(graphs=self.graphs, graph_labels=self.labels,
+               algorithms=["louvain"], visualisation=False, seed=1)
+        # After a seeded call igraph draws from the random module again,
+        # so seeding the random module controls it.
+        random.seed(11)
+        a = ig.Graph.Erdos_Renyi(30, 0.2).get_edgelist()
+        random.seed(11)
+        b = ig.Graph.Erdos_Renyi(30, 0.2).get_edgelist()
+        self.assertEqual(a, b)
+
+
 if __name__ == '__main__':
     unittest.main()

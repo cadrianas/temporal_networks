@@ -244,3 +244,30 @@ class TestVertexKeys(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestGapReportIsAscii(unittest.TestCase):
+    """The printed gap report must not crash a legacy Windows console.
+
+    With cp1252 or cp437 stdout (common on Windows when output is redirected),
+    printing a check mark or warning sign raises UnicodeEncodeError, which made
+    every ``report_gaps=True`` call fail there.
+    """
+
+    def _report(self, labels):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            detect_temporal_gaps(labels, verbose=True)
+        return buf.getvalue()
+
+    def test_report_with_gaps_is_ascii(self):
+        text = self._report(["2024-01", "2024-02", "2024-05", "2024-06"])
+        self.assertIn("GAPS", text)
+        self.assertTrue(text.isascii(), text)
+
+    def test_report_without_gaps_is_ascii(self):
+        text = self._report(["2024-01", "2024-02", "2024-03"])
+        self.assertIn("CONTINUOUS", text)
+        self.assertTrue(text.isascii(), text)

@@ -233,5 +233,28 @@ class TestPlotLineage(unittest.TestCase):
             plot_community_lineage(df, labels, gap_info, save_path=None))
 
 
+
+class TestTrackCommunitiesAlgorithms(unittest.TestCase):
+
+    def setUp(self):
+        self.labels = ["2024-01", "2024-02"]
+        self.graphs = [ig.Graph.Famous("Zachary") for _ in self.labels]
+
+    def test_leiden_is_not_singletons(self):
+        df = track_communities(self.graphs, graph_labels=self.labels,
+                               algorithm="leiden", seed=1)
+        first = df[df["Graph"] == "2024-01"]
+        self.assertLess(len(first), 10)
+        self.assertGreater(first["size"].max(), 1)
+
+    def test_seed_reproducible(self):
+        ig.set_random_number_generator(__import__("random").Random(3))
+        graphs = [ig.Graph.Erdos_Renyi(60, 0.08) for _ in range(4)]
+        labels = ["2024-01", "2024-02", "2024-03", "2024-04"]
+        a = track_communities(graphs, graph_labels=labels, seed=5)
+        b = track_communities(graphs, graph_labels=labels, seed=5)
+        self.assertEqual(a.to_dict("records"), b.to_dict("records"))
+
+
 if __name__ == "__main__":
     unittest.main()

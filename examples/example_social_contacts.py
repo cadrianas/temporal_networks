@@ -14,7 +14,7 @@ Two features of the study drive the analysis:
      sensors were deployed. Those weeks are simply absent from the event
      log, so the package reports them as a temporal gap rather than as
      two weeks in which nobody spoke to anybody.
-  2. **A class reshuffle after the break** — two students move from class
+  2. **A class reshuffle after the break** - two students move from class
      A to class B. This is the substantive question the example answers:
      are the groups observed after the break the *same* groups, or new
      ones?
@@ -288,7 +288,7 @@ def main() -> None:
             f"class B group")
     print(f"\n  {' and '.join(SWITCHERS)} changed class over the holiday, "
           f"and the\n  tracker places them in the class B group "
-          f"afterwards — recovered from\n  contact patterns alone, with no "
+          f"afterwards - recovered from\n  contact patterns alone, with no "
           f"class roster supplied.")
 
     # ------------------------------------------------------------------ #
@@ -360,7 +360,7 @@ def main() -> None:
     print("\n  With the default, the interval that spans the unobserved "
           "weeks is\n  dropped: we never saw whether the pair met during "
           "the holiday, so that\n  silence is not evidence of anything. "
-          "With exclude_gaps=False the same\n  tie looks more irregular — "
+          "With exclude_gaps=False the same\n  tie looks more irregular - "
           "an artefact of when the sensors were on,\n  not of how these "
           "two students behaved.")
 

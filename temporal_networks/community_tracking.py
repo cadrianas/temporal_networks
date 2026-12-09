@@ -100,6 +100,7 @@ def track_communities(
     match_threshold: float = 0.3,
     bridge_gaps: bool = False,
     report_gaps: bool = False,
+    seed: Optional[int] = None,
 ) -> pd.DataFrame:
     """
     Match communities across snapshots and label lifecycle events.
@@ -131,6 +132,12 @@ def track_communities(
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False).
+    seed : int, optional
+        Seed for igraph's random number generator while communities are
+        detected. Louvain, Leiden, label propagation, Infomap and spinglass
+        are stochastic, so without a seed (default ``None``) their results can
+        differ between runs. When a seed is given, igraph's default generator
+        (Python's :mod:`random` module) is restored afterwards.
 
     Returns
     -------
@@ -175,7 +182,7 @@ def track_communities(
         print_gap_report(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}
 
-    partitions, _ = _detect_communities(graphs, algorithm)
+    partitions, _ = _detect_communities(graphs, algorithm, seed=seed)
 
     # Per-snapshot communities as member-key sets.
     comms: List[List[Set[NodeKey]]] = [

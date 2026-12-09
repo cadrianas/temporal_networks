@@ -117,3 +117,33 @@ class TestVertexProperties(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestUnsafeNodeNamesInFilenames(unittest.TestCase):
+    """Node names go into plot file names; unsafe ones must not break saving."""
+
+    def test_plots_saved_for_names_with_path_and_windows_chars(self):
+        import tempfile
+        import warnings
+        import matplotlib
+        matplotlib.use("Agg")
+        labels = ["2024-01", "2024-02", "2024-03"]
+        for name in ["a/b", "x:y", 'q"?*', "trail. "]:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
+                graphs = []
+                for _ in labels:
+                    g = ig.Graph.Ring(4)
+                    g.vs["name"] = [name, "b", "c", "d"]
+                    graphs.append(g)
+                with warnings.catch_warnings(record=True) as w:
+                    warnings.simplefilter("always")
+                    vertex_properties(graphs, name, graph_labels=labels,
+                                      save_path=d)
+                plot_warnings = [str(x.message) for x in w
+                                 if "plot" in str(x.message).lower()]
+                self.assertEqual(plot_warnings, [])
+                files = os.listdir(d)
+                self.assertTrue(files)
+                for f in files:
+                    self.assertNotRegex(f, r'[<>:"/\\|?*]')
+                    self.assertTrue(f.endswith(".pdf"))
