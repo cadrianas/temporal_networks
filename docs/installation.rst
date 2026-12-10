@@ -18,7 +18,7 @@ Or install from source:
 Requirements
 ------------
 
-``temporal_networks`` requires Python 3.9 or later. Its runtime
+``temporal_networks`` requires Python 3.11 or later. Its runtime
 dependencies (``numpy``, ``pandas``, ``igraph``, ``matplotlib``,
 ``plotly``) are installed automatically by pip.
 

@@ -125,7 +125,7 @@ def _check(label: str, condition: bool) -> None:
 def main() -> None:
     ig.set_random_number_generator(random.Random(SEED))
     print("=" * 70)
-    print("Full integration toy example — exercising every public function")
+    print("Full integration toy example - exercising every public function")
     print("=" * 70)
 
     tmp = tempfile.mkdtemp(prefix="tn_toy_")
@@ -303,7 +303,7 @@ def main() -> None:
     print(f"\nArtifacts written under: {tmp}")
     print("=" * 70)
     print("Integration example passed: all functions ran, all invariants "
-          "held. ✅")
+          "held. [OK]")
     print("=" * 70)
 
 

@@ -20,6 +20,7 @@ import igraph as ig
 import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Dict, List, Optional
+from ._community_utils import _ALGORITHM_KWARGS, _seeded_igraph_rng
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
@@ -58,7 +59,8 @@ def communities_measures(graphs: List[ig.Graph],
                         algorithms: Optional[List[str]] = None,
                         save_path: Optional[str] = None,
                         visualisation: bool = True,
-                        report_gaps: bool = False
+                        report_gaps: bool = False,
+                        seed: Optional[int] = None
                         ) -> Dict[str, pd.DataFrame]:
     """
     Detect and analyze community structures using multiple algorithms.
@@ -93,6 +95,12 @@ def communities_measures(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False)
+    seed : int, optional
+        Seed for igraph's random number generator while communities are
+        detected. Louvain, Leiden, label propagation, Infomap and spinglass
+        are stochastic, so without a seed (default ``None``) their results can
+        differ between runs. When a seed is given, igraph's default generator
+        (Python's :mod:`random` module) is restored afterwards.
 
     Returns
     -------
@@ -129,7 +137,9 @@ def communities_measures(graphs: List[ig.Graph],
     -----
     Community detection algorithms available:
 
-    - Leiden: Optimizes modularity with refined granularity
+    - Leiden: Optimizes modularity with refined granularity (run with
+      ``objective_function="modularity"``; igraph's own default, CPM with
+      resolution 1, returns one community per node on unweighted graphs)
     - Louvain: Fast modularity optimization
     - Walktrap: Uses random walks to find communities
     - Fast Greedy: Greedy optimization of modularity
@@ -178,6 +188,8 @@ def communities_measures(graphs: List[ig.Graph],
         all_communities = []
         num_communities_list = []
 
+        algo_kwargs = _ALGORITHM_KWARGS.get(algo_name, {})
+
         # Apply algorithm to each graph
         for graph_idx, graph in enumerate(graphs):
             graph_label = graph_labels[graph_idx]
@@ -211,13 +223,17 @@ def communities_measures(graphs: List[ig.Graph],
 
                 # Detect communities using the specified algorithm
                 try:
-                    if algo_func in {"community_walktrap", "community_fastgreedy"}:
-                        partition = getattr(
-                            g, algo_func)(weights=weights).as_clustering()
-                    elif algo_func == "community_infomap":
-                        partition = getattr(g, algo_func)(edge_weights=weights)
-                    else:
-                        partition = getattr(g, algo_func)(weights=weights)
+                    with _seeded_igraph_rng(seed):
+                        method = getattr(g, algo_func)
+                        if algo_func in {"community_walktrap",
+                                         "community_fastgreedy"}:
+                            partition = method(
+                                weights=weights).as_clustering()
+                        elif algo_func == "community_infomap":
+                            partition = method(edge_weights=weights)
+                        else:
+                            partition = method(weights=weights,
+                                               **algo_kwargs)
                 except _COMPUTE_ERRORS as e:
                     warnings.warn(f"Algorithm {algo_name} failed on "
                                   f"graph {graph_label}: {e}; skipping "

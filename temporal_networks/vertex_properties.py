@@ -13,6 +13,7 @@ KEY FEATURES:
 
 import logging
 import os
+import re
 import warnings
 
 import igraph as ig
@@ -31,6 +32,23 @@ from ._gap_utilities import (
 
 
 logger = logging.getLogger(__name__)
+
+# Characters that are not allowed in file names on Windows (and "/" on any
+# platform), plus ASCII control characters.
+_UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _safe_filename_part(name: Any) -> str:
+    """
+    Turn a node name into a string that is safe inside a file name.
+
+    Node names are arbitrary strings (``"a/b"``, ``"12:30"``), and putting
+    them straight into a path either points into a directory that does not
+    exist or is rejected by Windows. Unsafe characters become ``_``, and
+    trailing dots and spaces (which Windows strips) are removed.
+    """
+    cleaned = _UNSAFE_FILENAME_CHARS.sub("_", str(name)).rstrip(". ")
+    return cleaned or "node"
 
 
 # ============================================================================
@@ -68,7 +86,9 @@ def vertex_properties(graphs: List[ig.Graph],
         CSV filename for saving results. If None, results are not saved.
     save_path : str, optional
         Directory for saving visualizations. If None (default), plots
-        are not saved.
+        are not saved. Plot files are named ``{node_name}_{property}.pdf``;
+        characters that are not allowed in file names (``/ \\ : * ? " < > |``)
+        are replaced by ``_``.
     visualisation : bool, optional
         If True (default), generates plots for each property over time
     report_gaps : bool, optional
@@ -344,7 +364,8 @@ def _plot_vertex_properties(properties_df: pd.DataFrame, node_name: str,
             plt.tight_layout()
 
             # Save plot
-            plot_filename = os.path.join(save_path, f"{node_name}_{prop}.pdf")
+            plot_filename = os.path.join(
+                save_path, f"{_safe_filename_part(node_name)}_{prop}.pdf")
             fig.savefig(plot_filename, dpi=300, bbox_inches='tight')
             plt.close(fig)
             logger.info("Plot saved: %s", plot_filename)
@@ -388,7 +409,9 @@ def _plot_vertex_properties(properties_df: pd.DataFrame, node_name: str,
         plt.tight_layout()
 
         # Save combined plot
-        combined_filename = os.path.join(save_path, f"{node_name}_all_properties.pdf")
+        combined_filename = os.path.join(
+            save_path,
+            f"{_safe_filename_part(node_name)}_all_properties.pdf")
         fig.savefig(combined_filename, dpi=300, bbox_inches='tight')
         plt.close(fig)
         logger.info("Combined plot saved: %s", combined_filename)

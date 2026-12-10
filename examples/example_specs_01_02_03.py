@@ -4,9 +4,9 @@ Smoke test / walkthrough for specs 01, 02, 03.
 Builds a small named-node sequence with a deliberate gap (no 2024-05),
 then exercises every public function added by the three specs:
 
-  Spec 01 — snapshots_from_events, snapshots_from_edgelist
-  Spec 02 — snapshot_similarity, temporal_correlation_coefficient
-  Spec 03 — inter_event_times, burstiness_coefficient
+  Spec 01 - snapshots_from_events, snapshots_from_edgelist
+  Spec 02 - snapshot_similarity, temporal_correlation_coefficient
+  Spec 03 - inter_event_times, burstiness_coefficient
 
 Run:  .venv-audit/bin/python examples/example_specs_01_02_03.py
 """
@@ -91,12 +91,12 @@ def _make_edgelist_df():
 
 def main():
     print("=" * 70)
-    print("Specs 01, 02, 03 — end-to-end smoke test")
+    print("Specs 01, 02, 03 - end-to-end smoke test")
     print("6 snapshots, named vertices, deliberate gap at 2024-05")
     print("=" * 70)
 
     # ------------------------------------------------------------------ #
-    # Spec 01 — event ingestion                                           #
+    # Spec 01 - event ingestion                                           #
     # ------------------------------------------------------------------ #
     print("\n--- Spec 01: event ingestion ---")
 
@@ -129,7 +129,7 @@ def main():
           f"labels={labels_el}")
 
     # ------------------------------------------------------------------ #
-    # Spec 02 — snapshot stability                                        #
+    # Spec 02 - snapshot stability                                        #
     # ------------------------------------------------------------------ #
     print("\n--- Spec 02: snapshot stability ---")
 
@@ -148,10 +148,10 @@ def main():
     jaccard_val = gap_row["jaccard"].iloc[0]
     assert str(jaccard_val) == "nan", (
         f"Expected NaN for gap pair, got {jaccard_val}")
-    print("  ✓ Gap pair correctly reported as NaN")
+    print("  [OK] Gap pair correctly reported as NaN")
 
     # ------------------------------------------------------------------ #
-    # Spec 03 — burstiness                                                #
+    # Spec 03 - burstiness                                                #
     # ------------------------------------------------------------------ #
     print("\n--- Spec 03: burstiness ---")
 
@@ -179,7 +179,7 @@ def main():
     print(bdf_node.to_string(index=False))
 
     # ------------------------------------------------------------------ #
-    # Spec 03 — save_path writes PDF                                      #
+    # Spec 03 - save_path writes PDF                                      #
     # ------------------------------------------------------------------ #
     with tempfile.TemporaryDirectory() as tmp:
         burstiness_coefficient(graphs, graph_labels=labels,
@@ -187,13 +187,13 @@ def main():
         files = os.listdir(tmp)
     assert "burstiness_edge.pdf" in files, (
         f"Expected burstiness_edge.pdf, got {files}")
-    print("\n  ✓ burstiness_edge.pdf written to save_path")
+    print("\n  [OK] burstiness_edge.pdf written to save_path")
 
     # ------------------------------------------------------------------ #
     # Done                                                                #
     # ------------------------------------------------------------------ #
     print("\n" + "=" * 70)
-    print("All specs 01, 02, 03 ran without error. ✅")
+    print("All specs 01, 02, 03 ran without error. [OK]")
     print("=" * 70)
 
 

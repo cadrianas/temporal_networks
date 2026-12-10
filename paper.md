@@ -125,8 +125,8 @@ Reproducibility tests run each example twice and compare its console output;
 accompanying tutorials are included in the documentation. 
 
 An additional end-to-end integration test runs a sequence through every public
-function to verify invariants across brokers, anomalies, and gaps. The repository includes 225 automated tests and a continuous integration
-configuration for Python 3.9--3.12, linting, static type checking, and documentation
+function to verify invariants across brokers, anomalies, and gaps. The repository includes 233 automated tests and a continuous integration
+configuration for Python 3.11--3.14, linting, static type checking, and documentation
 builds.
 
 # AI usage disclosure

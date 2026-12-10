@@ -27,14 +27,16 @@ automatically.
    props = network_properties(graphs, graph_labels=labels)
    print(props)
 
-This prints a :class:`pandas.DataFrame` with one row per time step and
-columns for density, diameter, clustering coefficient, and connectivity.
+This prints a :class:`pandas.DataFrame` with one row per time step and 19
+columns, among them ``Density``, ``Diameter``, ``Average Path Length``,
+``Mean Degree``, ``Transitivity`` (the global clustering coefficient),
+``Strongly Connected Components`` and ``Is Connected``.
 No files are written unless you pass ``save_path``.
 
 Going further
 -------------
 
-- :func:`temporal_networks.calculate_centralities` tracks 13 centrality
+- :func:`temporal_networks.calculate_centralities` tracks 10 centrality
   measures for every node across time steps.
 - :func:`temporal_networks.communities_measures` applies up to 7 community
   detection algorithms and tracks community evolution.
