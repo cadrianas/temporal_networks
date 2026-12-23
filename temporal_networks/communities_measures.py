@@ -24,7 +24,7 @@ from ._community_utils import _partition_graph, _seeded_igraph_rng
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     plot_with_gap_handling,
     format_large_numbers,
@@ -55,7 +55,8 @@ def communities_measures(graphs: List[ig.Graph],
                         save_path: Optional[str] = None,
                         visualisation: bool = True,
                         report_gaps: bool = False,
-                        seed: Optional[int] = None
+                        seed: Optional[int] = None,
+                        gap_info: Optional[GapInfo] = None
                         ) -> Dict[str, pd.DataFrame]:
     """
     Detect and analyze community structures using multiple algorithms.
@@ -96,6 +97,11 @@ def communities_measures(graphs: List[ig.Graph],
         are stochastic, so without a seed (default ``None``) their results can
         differ between runs. When a seed is given, igraph's default generator
         (Python's :mod:`random` module) is restored afterwards.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -160,7 +166,7 @@ def communities_measures(graphs: List[ig.Graph],
     graph_labels = validate_and_setup_graphs(graphs, graph_labels)
 
     # Analyze temporal gaps
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
 
     if report_gaps:
         print_gap_report(graph_labels, gap_info)

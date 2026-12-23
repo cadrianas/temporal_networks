@@ -1,3 +1,5 @@
+import contextlib
+import io
 import unittest
 import pandas as pd
 import numpy as np
@@ -148,23 +150,19 @@ class TestNetworkProperties(unittest.TestCase):
             )
             mock_plot.assert_called_once()
 
-    def test_report_gaps_called(self):
-        """Test if gap reporting is triggered when report_gaps=True."""
-        graphs = [self.g1]
-        labels = ["2024-01"]
-
-        with patch.object(_np_module, 'print_gap_report') as mock_print_gap:
-            with patch.object(_np_module, 'detect_temporal_gaps') as mock_detect_gap:
-                mock_detect_gap.return_value = {"segments": [], "gaps": []}
+    def test_report_gaps_prints_the_report(self):
+        """report_gaps=True prints the gaps that were found; False is quiet."""
+        for report_gaps in (True, False):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
                 network_properties(
-                    graphs=graphs,
-                    graph_labels=labels,
-                    save_path=None,
+                    graphs=[self.g1, self.g2],
+                    graph_labels=["2024-01", "2024-06"],
                     visualisation=False,
-                    report_gaps=True
+                    report_gaps=report_gaps
                 )
-                mock_detect_gap.assert_called_once()
-                mock_print_gap.assert_called_once()
+            self.assertEqual("1 gap(s) detected" in output.getvalue(),
+                             report_gaps)
 
     def test_graph_processing_error(self):
         """Test behavior when a graph raises an exception during processing."""

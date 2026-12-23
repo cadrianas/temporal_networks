@@ -47,6 +47,7 @@ class GapInfo(TypedDict):
     gaps: List[GapDict]
     segments: List[Tuple[int, int]]
     report: str
+    unit: str
 
 
 # Pattern of the auto-generated placeholder labels produced by
@@ -383,6 +384,10 @@ def detect_temporal_gaps(graph_labels: List[str],
         - "segments" (list): List of (start_idx, end_idx) tuples for
           continuous segments
         - "report" (str): Human-readable gap report
+        - "unit" (str): Time unit used
+
+        Pass this dictionary as ``gap_info`` to any analysis function to use
+        your own ``gap_threshold`` and ``unit`` there.
 
     Warns
     -----
@@ -427,7 +432,8 @@ def detect_temporal_gaps(graph_labels: List[str],
             "num_gaps": 0,
             "gaps": [],
             "segments": [(0, len(graph_labels))],
-            "report": report
+            "report": report,
+            "unit": unit
         }
 
     # Parse all labels
@@ -456,7 +462,8 @@ def detect_temporal_gaps(graph_labels: List[str],
             "num_gaps": 0,
             "gaps": [],
             "segments": [(0, len(graph_labels))],
-            "report": report
+            "report": report,
+            "unit": unit
         }
 
     # Find gaps
@@ -498,9 +505,10 @@ def detect_temporal_gaps(graph_labels: List[str],
         warnings.warn(
             f"Every step between labels is a gap (more than {gap_threshold} "
             f"{unit} apart), so gap-aware comparisons will all be NaN. If "
-            f"the data is regular but coarser than its labels suggest, use a "
-            f"matching label format (e.g. 'YYYY-W##' for weekly data) or "
-            f"omit graph_labels to treat the sequence as continuous.")
+            f"the data is regular but coarser than its labels suggest, set the "
+            f"time step with detect_temporal_gaps(labels, gap_threshold=...) "
+            f"and pass the result as gap_info, or use a matching label "
+            f"format (e.g. 'YYYY-W##' for weekly data).")
 
     # Generate report
     report = _generate_gap_report_text(graph_labels, gaps, unit=unit)
@@ -510,13 +518,35 @@ def detect_temporal_gaps(graph_labels: List[str],
         "num_gaps": len(gaps),
         "gaps": gaps,
         "segments": segments,
-        "report": report
+        "report": report,
+        "unit": unit
     }
 
     if verbose:
         print(report)
 
     return result
+
+
+def _resolve_gap_info(graph_labels: List[str],
+                      gap_info: Optional[GapInfo]) -> GapInfo:
+    """
+    Return the caller's ``gap_info``, or detect gaps from the labels.
+
+    Raises
+    ------
+    ValueError
+        If ``gap_info`` was computed for a different number of labels.
+    """
+    if gap_info is None:
+        return detect_temporal_gaps(graph_labels)
+    covered = gap_info["segments"][-1][1] if gap_info["segments"] else 0
+    if covered != len(graph_labels):
+        raise ValueError(
+            f"gap_info covers {covered} labels but there are "
+            f"{len(graph_labels)} graphs; compute it with "
+            f"detect_temporal_gaps() from the same labels.")
+    return gap_info
 
 
 def _generate_gap_report_text(graph_labels: List[str], gaps: List[GapDict],

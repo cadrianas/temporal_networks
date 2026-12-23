@@ -31,9 +31,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Dict, List, Optional, Set, Tuple
 from ._gap_utilities import (
+    GapInfo,
     NodeKey,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     validate_and_setup_graphs,
     _vertex_keys,
@@ -262,6 +263,7 @@ def temporal_reachability(
     graph_labels: Optional[List[str]] = None,
     allow_wait: bool = True,
     cross_gaps: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Source–target reachability and first-arrival index for every node pair.
@@ -297,6 +299,11 @@ def temporal_reachability(
         temporal gaps; paths within a single continuous segment remain
         valid. If True, gaps are ignored and the sequence is treated as
         contiguous.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -325,7 +332,7 @@ def temporal_reachability(
     """
     graph_labels = validate_and_setup_graphs(graphs, graph_labels,
                                              min_length=1)
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}
 
     try:
@@ -365,6 +372,7 @@ def temporal_distances(
     graph_labels: Optional[List[str]] = None,
     allow_wait: bool = True,
     cross_gaps: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Time-respecting latency (in snapshot steps) for every source–target pair.
@@ -384,6 +392,11 @@ def temporal_distances(
     cross_gaps : bool, optional
         If False (default), paths cannot cross detected temporal gaps;
         paths within a single continuous segment remain valid.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -404,7 +417,8 @@ def temporal_distances(
     >>> float(dist[(dist.source == 0) & (dist.target == 2)]["latency"].iloc[0])
     2.0
     """
-    reach = temporal_reachability(graphs, graph_labels, allow_wait, cross_gaps)
+    reach = temporal_reachability(graphs, graph_labels, allow_wait, cross_gaps,
+                                  gap_info=gap_info)
     if reach.empty:
         return pd.DataFrame(columns=_DIST_COLS)
 
@@ -421,6 +435,7 @@ def temporal_closeness(
     cross_gaps: bool = False,
     save_path: Optional[str] = None,
     report_gaps: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Harmonic temporal closeness per node.
@@ -449,6 +464,11 @@ def temporal_closeness(
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False).
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -472,12 +492,13 @@ def temporal_closeness(
     if save_path is not None:
         os.makedirs(save_path, exist_ok=True)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 
     dist = temporal_distances(graphs, graph_labels,
-                               allow_wait=True, cross_gaps=cross_gaps)
+                               allow_wait=True, cross_gaps=cross_gaps,
+                               gap_info=gap_info)
     if dist.empty:
         return pd.DataFrame(columns=_CLOSE_COLS)
 
@@ -509,6 +530,7 @@ def temporal_efficiency(
     graphs: List[ig.Graph],
     graph_labels: Optional[List[str]] = None,
     cross_gaps: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> float:
     """
     Global temporal efficiency of the snapshot sequence.
@@ -526,6 +548,11 @@ def temporal_efficiency(
     cross_gaps : bool, optional
         If False (default), paths cannot cross detected temporal gaps;
         paths within a single continuous segment remain valid.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -545,7 +572,8 @@ def temporal_efficiency(
     graph_labels = validate_and_setup_graphs(graphs, graph_labels,
                                              min_length=1)
     dist = temporal_distances(graphs, graph_labels,
-                               allow_wait=True, cross_gaps=cross_gaps)
+                               allow_wait=True, cross_gaps=cross_gaps,
+                               gap_info=gap_info)
     if dist.empty:
         return float("nan")
 
@@ -565,6 +593,7 @@ def temporal_betweenness(
     normalized: bool = True,
     save_path: Optional[str] = None,
     report_gaps: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Per-node temporal betweenness over time-respecting paths.
@@ -602,6 +631,11 @@ def temporal_betweenness(
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False).
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -642,7 +676,7 @@ def temporal_betweenness(
     if save_path is not None:
         os.makedirs(save_path, exist_ok=True)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 

@@ -25,7 +25,7 @@ from ._gap_utilities import (
     GapInfo,
     NodeKey,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     plot_with_gap_handling,
     validate_and_setup_graphs,
@@ -104,7 +104,8 @@ def _temporal_correlation_pair(nb_prev: Dict[NodeKey, Set[NodeKey]],
 def snapshot_similarity(graphs: List[ig.Graph],
                         graph_labels: Optional[List[str]] = None,
                         save_path: Optional[str] = None,
-                        report_gaps: bool = False) -> pd.DataFrame:
+                        report_gaps: bool = False,
+                        gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Measure structural similarity between consecutive snapshots.
 
@@ -129,6 +130,11 @@ def snapshot_similarity(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False).
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -163,7 +169,7 @@ def snapshot_similarity(graphs: List[ig.Graph],
     if save_path is not None:
         os.makedirs(save_path, exist_ok=True)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 
@@ -223,7 +229,8 @@ def snapshot_similarity(graphs: List[ig.Graph],
 
 def temporal_correlation_coefficient(
         graphs: List[ig.Graph],
-        graph_labels: Optional[List[str]] = None) -> float:
+        graph_labels: Optional[List[str]] = None,
+        gap_info: Optional[GapInfo] = None) -> float:
     """
     Average temporal correlation coefficient over the whole sequence.
 
@@ -238,6 +245,11 @@ def temporal_correlation_coefficient(
         List of igraph.Graph objects representing consecutive time points.
     graph_labels : list of str, optional
         Labels for each graph. If not provided, defaults to "Graph 1", etc.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -256,7 +268,7 @@ def temporal_correlation_coefficient(
     """
     graph_labels = validate_and_setup_graphs(graphs, graph_labels, min_length=2)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}
 
     values = []

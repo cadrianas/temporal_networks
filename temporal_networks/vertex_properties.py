@@ -25,7 +25,7 @@ from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
     _ensure_parent_dir,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     plot_with_gap_handling,
     validate_and_setup_graphs
@@ -62,7 +62,8 @@ def vertex_properties(graphs: List[ig.Graph],
                      filename: Optional[str] = None,
                      save_path: Optional[str] = None,
                      visualisation: bool = True,
-                     report_gaps: bool = False) -> pd.DataFrame:
+                     report_gaps: bool = False,
+                     gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Compute and visualize properties of a specific node across multiple graphs.
 
@@ -97,6 +98,11 @@ def vertex_properties(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False)
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -143,7 +149,7 @@ def vertex_properties(graphs: List[ig.Graph],
     graph_labels = validate_and_setup_graphs(graphs, graph_labels)
 
     # Analyze temporal gaps
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
 
     if report_gaps:
         print_gap_report(graph_labels, gap_info)

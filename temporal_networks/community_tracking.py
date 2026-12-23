@@ -30,7 +30,7 @@ from typing import Dict, List, Optional, Set
 from ._gap_utilities import (
     GapInfo,
     NodeKey,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     validate_and_setup_graphs,
     _vertex_keys,
@@ -103,6 +103,7 @@ def track_communities(
     report_gaps: bool = False,
     seed: Optional[int] = None,
     use_weights: bool = False,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Match communities across snapshots and label lifecycle events.
@@ -145,6 +146,11 @@ def track_communities(
         detection, as :func:`~temporal_networks.communities_measures` does.
         If False (default), every edge counts the same. Has no effect with
         ``algorithm="edge_betweenness"``.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -189,7 +195,7 @@ def track_communities(
     """
     graph_labels = validate_and_setup_graphs(graphs, graph_labels,
                                              min_length=1)
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}

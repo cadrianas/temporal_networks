@@ -37,6 +37,10 @@ snapshots for:
 
 ### Added
 
+- `gap_info` argument for every analysis function, to set the time step
+  yourself (for example weekly data labelled by date) instead of having it
+  inferred from the label format. `detect_temporal_gaps()` also returns the
+  `unit` it used.
 - `seed` argument for `communities_measures()` and `track_communities()`.
 - `use_weights` argument for `track_communities()` (off by default).
 - Warnings when labels are repeated or out of order, when every step is
@@ -58,6 +62,7 @@ snapshots for:
 
 ### Removed
 
+- The `benchmarks/` scripts, most of which only timed simulated errors.
 - Support for Python 3.9 and 3.10, which have reached end of life.
 
 ## 0.1.0 (2026-10-28)

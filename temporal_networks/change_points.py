@@ -26,7 +26,7 @@ import pandas as pd
 from typing import Dict, List, Optional, Tuple
 from ._gap_utilities import (
     GapInfo,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     validate_and_setup_graphs,
 )
 from .network_properties import network_properties
@@ -465,6 +465,7 @@ def flag_anomalous_snapshots(
     graph_labels: Optional[List[str]] = None,
     method: str = "zscore",
     threshold: float = 3.0,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Detect structurally anomalous snapshots from a graph sequence.
@@ -485,6 +486,11 @@ def flag_anomalous_snapshots(
         (``"zscore"`` by default).
     threshold : float, optional
         Detection threshold passed through to :func:`detect_change_points`.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -507,8 +513,9 @@ def flag_anomalous_snapshots(
     """
     graph_labels = validate_and_setup_graphs(graphs, graph_labels,
                                              min_length=1)
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     props = network_properties(graphs, graph_labels=graph_labels,
-                               visualisation=False, report_gaps=False)
+                               visualisation=False, report_gaps=False,
+                               gap_info=gap_info)
     return detect_change_points(props, method=method, threshold=threshold,
                                 label_col="Graph", gap_info=gap_info)

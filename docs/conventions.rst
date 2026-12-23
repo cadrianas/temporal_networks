@@ -9,17 +9,34 @@ Time and gaps
 **The time step comes from the label format.** ``YYYY-MM`` means monthly,
 ``YYYY-MM-DD`` daily, ``YYYY-Wnn`` weekly, ``YYYY-Qn`` quarterly and ``YYYY``
 yearly. Any larger step between two labels is a gap. The spacing of the data is
-not used, so:
+deliberately not used: a rule that guesses the step from the spacing can hide
+real gaps. So weekly snapshots labelled ``2024-01-01``, ``2024-01-08`` are read
+as daily data with a gap at every step, comparisons are all ``NaN``, and a
+warning is issued.
 
-- weekly snapshots labelled ``2024-01-01``, ``2024-01-08`` are read as daily
-  data with a gap at every step, and comparisons are all ``NaN``. A warning is
-  issued. Use ``YYYY-Wnn`` labels instead;
-- data for business days only has a gap at every weekend;
-- bins of several periods (``freq="2W"``) have a gap at every step.
+**You can set the time step yourself.** Compute the gaps with
+:func:`~temporal_networks.detect_temporal_gaps` and pass the result as
+``gap_info``, which every analysis function accepts:
 
-:func:`~temporal_networks.detect_temporal_gaps` accepts an explicit
-``gap_threshold`` and ``unit``; the analysis functions always use the format.
-Omit ``graph_labels`` to treat a sequence as continuous.
+.. code-block:: python
+
+   gaps = detect_temporal_gaps(labels, gap_threshold=7)
+   sim = snapshot_similarity(graphs, graph_labels=labels, gap_info=gaps)
+
+A gap is a step *larger* than ``gap_threshold``:
+
+=============================  ====================================
+Data                           Arguments
+=============================  ====================================
+Weekly, labelled by date       ``gap_threshold=7``
+Business days                  ``gap_threshold=3``
+Monthly, labelled by date      ``gap_threshold=1, unit="months"``
+Two-week bins (``freq="2W"``)  ``gap_threshold=2``
+Census every five years        ``gap_threshold=5``
+=============================  ====================================
+
+With ``gap_threshold=3``, a missing Tuesday in business-day data goes
+unnoticed, because it is a shorter step than a weekend.
 
 **An empty period and an unobserved period look the same.** A period without
 events produces no snapshot, so it is reported as a gap. If you know that a

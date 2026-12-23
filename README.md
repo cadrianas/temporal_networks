@@ -171,8 +171,13 @@ no false continuity is implied.
 
 The cadence comes from the label *format*, not from the spacing of your data:
 weekly snapshots labelled `2024-01-01`, `2024-01-08`, … are read as daily data
-with a gap at every step (a warning says so). Label them `2024-W01`,
-`2024-W02`, … instead.
+with a gap at every step (a warning says so). To set the time step yourself,
+pass `gap_info` to any analysis function:
+
+```python
+gaps = detect_temporal_gaps(labels, gap_threshold=7)
+snapshot_similarity(graphs, graph_labels=labels, gap_info=gaps)
+```
 
 ## Limits to keep in mind
 
@@ -281,7 +286,7 @@ suite locally. Everyone taking part is expected to follow the
 Changes are listed in the
 [changelog](https://github.com/cadrianas/temporal_networks/blob/main/CHANGELOG.md).
 
-The test suite covers 88% of the package's statements; CI fails if coverage
+The test suite covers 90% of the package's statements; CI fails if coverage
 drops below 80%.
 
 ## License
