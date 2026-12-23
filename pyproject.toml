@@ -87,4 +87,4 @@ ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["temporal_networks"]
-omit = ["tests/*", "examples/*", "benchmarks/*"]
+omit = ["tests/*", "examples/*"]

@@ -24,7 +24,7 @@ from ._gap_utilities import (
     GapInfo,
     NodeKey,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     plot_with_gap_handling,
     format_large_numbers,
@@ -79,7 +79,8 @@ def _edge_identity_set(graph: ig.Graph) -> Set[Tuple[NodeKey, NodeKey]]:
 
 
 def compute_edge_dynamics(graphs: List[ig.Graph],
-                         graph_labels: Optional[List[str]] = None) -> pd.DataFrame:
+                         graph_labels: Optional[List[str]] = None,
+                         gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Compute edge formation and dissolution between consecutive graphs.
 
@@ -99,6 +100,11 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
     graph_labels : list of str, optional
         Labels for each graph (e.g., ["2019-01", "2019-02", ...])
         If not provided, defaults to "Graph 1", "Graph 2", etc.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -110,6 +116,7 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
         - Edges_Formed_Percent: Percentage change relative to previous graph
         - Edges_Dissolved_Percent: Percentage change relative to previous graph
 
+        Percentages are NaN when the previous graph has no edges.
         Gap-straddling pairs are NaN (which makes the count columns float
         for gapped data).
 
@@ -138,7 +145,7 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
 
     # Pairs straddling a detected gap are not comparable: report them as NaN
     # rather than pretending the snapshots are consecutive.
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}
 
     def _nan_row(i: int) -> Dict[str, Any]:
@@ -176,11 +183,11 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
             prev_edge_count = len(prev_edges)
             formed_percent = (
                 (num_formed / prev_edge_count * 100)
-                if prev_edge_count > 0 else 0
+                if prev_edge_count > 0 else np.nan
             )
             dissolved_percent = (
                 (num_dissolved / prev_edge_count * 100)
-                if prev_edge_count > 0 else 0
+                if prev_edge_count > 0 else np.nan
             )
 
             dynamics_data.append({
@@ -315,7 +322,8 @@ def plot_edge_dynamics(dynamics_df: pd.DataFrame,
 def edge_formation(graphs: List[ig.Graph],
                   graph_labels: Optional[List[str]] = None,
                   save_path: Optional[str] = None,
-                  report_gaps: bool = False) -> pd.DataFrame:
+                  report_gaps: bool = False,
+                  gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Analyze and plot edge formation over time.
 
@@ -335,6 +343,11 @@ def edge_formation(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False)
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -358,13 +371,14 @@ def edge_formation(graphs: List[ig.Graph],
     graph_labels = validate_and_setup_graphs(graphs, graph_labels, min_length=2)
 
     # Analyze temporal gaps
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
 
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 
     logger.info("Computing edge formation...")
-    dynamics_df = compute_edge_dynamics(graphs, graph_labels=graph_labels)
+    dynamics_df = compute_edge_dynamics(graphs, graph_labels=graph_labels,
+                                        gap_info=gap_info)
 
     logger.info("Plotting edge formation...")
     plot_edge_dynamics(dynamics_df, graph_labels, gap_info,
@@ -377,7 +391,8 @@ def edge_formation(graphs: List[ig.Graph],
 def edge_dissolution(graphs: List[ig.Graph],
                     graph_labels: Optional[List[str]] = None,
                     save_path: Optional[str] = None,
-                    report_gaps: bool = False) -> pd.DataFrame:
+                    report_gaps: bool = False,
+                    gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Analyze and plot edge dissolution over time.
 
@@ -397,6 +412,11 @@ def edge_dissolution(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False)
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -420,13 +440,14 @@ def edge_dissolution(graphs: List[ig.Graph],
     graph_labels = validate_and_setup_graphs(graphs, graph_labels, min_length=2)
 
     # Analyze temporal gaps
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
 
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 
     logger.info("Computing edge dissolution...")
-    dynamics_df = compute_edge_dynamics(graphs, graph_labels=graph_labels)
+    dynamics_df = compute_edge_dynamics(graphs, graph_labels=graph_labels,
+                                        gap_info=gap_info)
 
     logger.info("Plotting edge dissolution...")
     plot_edge_dynamics(dynamics_df, graph_labels, gap_info,

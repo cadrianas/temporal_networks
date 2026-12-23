@@ -1,3 +1,4 @@
+import math
 import unittest
 from unittest.mock import patch
 import io
@@ -119,9 +120,9 @@ class TestEdgeFormationDissolution(unittest.TestCase):
         row1 = df.iloc[0]
         self.assertEqual(row1["Edges_Formed"], 1)
         self.assertEqual(row1["Edges_Dissolved"], 0)
-        # Percentages when previous graph has 0 edges should be 0
-        self.assertEqual(row1["Edges_Formed_Percent"], 0.0)
-        self.assertEqual(row1["Edges_Dissolved_Percent"], 0.0)
+        # A percentage of zero edges is undefined, not "0% change"
+        self.assertTrue(math.isnan(row1["Edges_Formed_Percent"]))
+        self.assertTrue(math.isnan(row1["Edges_Dissolved_Percent"]))
 
     def test_compute_edge_dynamics_insufficient_graphs(self):
         """Test edge dynamics raises an error with fewer than 2 graphs."""

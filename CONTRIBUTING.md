@@ -12,13 +12,14 @@ git clone https://github.com/cadrianas/temporal_networks
 cd temporal_networks
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,changepoint]"
 ```
 
 ## Running the tests
 
 ```bash
 pytest tests/ -v
+pytest --doctest-modules temporal_networks/
 ```
 
 All tests should pass before you submit a pull request. If you are adding 
@@ -31,13 +32,15 @@ Docstrings follow the NumPy convention. Before submitting, check your
 changes with:
 
 ```bash
-ruff check temporal_networks/
+ruff check .
+mypy
 ```
 
 ## Submitting changes
 
 1. Fork the repository and create a branch from `main`.
-2. Make your changes, including tests and updated docstrings.
+2. Make your changes, including tests, updated docstrings and a line in
+   `CHANGELOG.md`.
 3. Run the full test suite and confirm all tests pass.
 4. Open a pull request with a clear description of what changed and why.
 

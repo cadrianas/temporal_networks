@@ -23,7 +23,8 @@ from typing import List, Optional
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _ensure_parent_dir,
+    _resolve_gap_info,
     print_gap_report,
     plot_with_gap_handling,
     format_large_numbers,
@@ -49,7 +50,8 @@ def network_properties(graphs: List[ig.Graph],
                       filename: Optional[str] = None,
                       save_path: Optional[str] = None,
                       visualisation: bool = True,
-                      report_gaps: bool = False) -> pd.DataFrame:
+                      report_gaps: bool = False,
+                      gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Compute comprehensive network properties for a collection of graphs.
 
@@ -79,6 +81,11 @@ def network_properties(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False)
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -126,7 +133,7 @@ def network_properties(graphs: List[ig.Graph],
         os.makedirs(save_path, exist_ok=True)
 
     # Analyze temporal gaps
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
 
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
@@ -212,6 +219,7 @@ def network_properties(graphs: List[ig.Graph],
     # Save to CSV if requested
     if filename:
         try:
+            _ensure_parent_dir(filename)
             network_data.to_csv(filename, index=False)
             logger.info("Network properties saved to %s", filename)
         except OSError as e:

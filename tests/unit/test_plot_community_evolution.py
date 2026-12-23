@@ -1,16 +1,17 @@
-import unittest
 import os
+import tempfile
+import unittest
 import igraph as ig
 from unittest.mock import patch
 from temporal_networks.plot_community_evolution import plot_community_evolution
 
 class TestPlotCommunityEvolution(unittest.TestCase):
     def setUp(self):
-        self.output_file = "test_community_evolution.html"
-
-    def tearDown(self):
-        if os.path.exists(self.output_file):
-            os.remove(self.output_file)
+        # A private folder, so parallel test runs cannot delete each
+        # other's file and nothing lands in the repository.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.output_file = os.path.join(folder.name, "evolution.html")
 
     def test_plot_community_evolution_success(self):
         # Create a small list of graphs

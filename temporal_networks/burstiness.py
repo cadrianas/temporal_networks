@@ -25,14 +25,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Dict, List, Optional
 from ._gap_utilities import (
+    GapInfo,
     GapDict,
     _COMPUTE_ERRORS,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     print_gap_report,
     validate_and_setup_graphs,
     parse_flexible_datetime,
     calculate_time_difference,
-    _infer_unit_and_threshold,
     _active_nodes,
 )
 from .edge_formation_dissolution import _edge_identity_set
@@ -122,14 +122,15 @@ def _spans_gap(i_a: int, i_b: int, gaps: List[GapDict]) -> bool:
 def inter_event_times(graphs: List[ig.Graph],
                       graph_labels: Optional[List[str]] = None,
                       by: str = "edge",
-                      exclude_gaps: bool = True) -> pd.DataFrame:
+                      exclude_gaps: bool = True,
+                      gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Durations between consecutive activations of each edge or node.
 
     For every entity, the snapshots in which it is active are ordered and each
     consecutive pair contributes one inter-event interval, measured in the time
-    unit inferred from the labels (falling back to snapshot-index distance for
-    non-datetime labels).
+    unit inferred from the labels, or that of ``gap_info`` if given (falling
+    back to snapshot-index distance for non-datetime labels).
 
     **Gap-aware:** intervals whose span crosses a detected temporal gap are
     flagged via ``spans_gap``. When ``exclude_gaps`` is True (default) those
@@ -149,6 +150,11 @@ def inter_event_times(graphs: List[ig.Graph],
     exclude_gaps : bool, optional
         If True (default), drop intervals that straddle a detected temporal gap.
         If False, keep them (still flagged via ``spans_gap``).
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -183,9 +189,9 @@ def inter_event_times(graphs: List[ig.Graph],
 
     graph_labels = validate_and_setup_graphs(graphs, graph_labels, min_length=2)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     gaps = gap_info.get("gaps", [])
-    unit, _ = _infer_unit_and_threshold(graph_labels)
+    unit = gap_info["unit"]
 
     active = _entity_active_indices(graphs, by)
 
@@ -227,7 +233,8 @@ def burstiness_coefficient(graphs: List[ig.Graph],
                            by: str = "edge",
                            exclude_gaps: bool = True,
                            save_path: Optional[str] = None,
-                           report_gaps: bool = False) -> pd.DataFrame:
+                           report_gaps: bool = False,
+                           gap_info: Optional[GapInfo] = None) -> pd.DataFrame:
     """
     Goh-Barabasi burstiness coefficient per edge or node.
 
@@ -258,6 +265,11 @@ def burstiness_coefficient(graphs: List[ig.Graph],
     report_gaps : bool, optional
         If True, print a temporal gap report to the console
         (default: False).
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -300,12 +312,12 @@ def burstiness_coefficient(graphs: List[ig.Graph],
     if save_path is not None:
         os.makedirs(save_path, exist_ok=True)
 
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     if report_gaps:
         print_gap_report(graph_labels, gap_info)
 
     gaps = gap_info.get("gaps", [])
-    unit, _ = _infer_unit_and_threshold(graph_labels)
+    unit = gap_info["unit"]
 
     active = _entity_active_indices(graphs, by)
 

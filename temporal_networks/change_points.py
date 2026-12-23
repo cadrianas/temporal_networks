@@ -26,7 +26,7 @@ import pandas as pd
 from typing import Dict, List, Optional, Tuple
 from ._gap_utilities import (
     GapInfo,
-    detect_temporal_gaps,
+    _resolve_gap_info,
     validate_and_setup_graphs,
 )
 from .network_properties import network_properties
@@ -40,6 +40,13 @@ _OUTPUT_COLS = ["column", "index", "label", "score", "method"]
 
 # Normalising constant: MAD × 1.4826 ≈ std for a normal distribution.
 _MAD_SCALE = 1.4826
+
+# Mean absolute deviation x 1.2533 = std for a normal distribution. Used
+# when the MAD is zero (Iglewicz & Hoaglin's modified z-score).
+_MEAN_AD_SCALE = 1.2533
+
+# Spreads below this fraction of the data's magnitude are rounding error.
+_REL_TOL = 1e-9
 
 
 # ============================================================================
@@ -68,11 +75,14 @@ def _zscore_flags(series: np.ndarray, segments: List[Tuple[int, int]],
     flags = []
     for start, end in segments:
         seg = series[start:end]
+        # Infinite values (e.g. the girth of a tree) carry no usable
+        # distance, and would turn every score in the segment into NaN.
+        seg = np.where(np.isfinite(seg), seg, np.nan)
         if len(seg) < 2 or np.all(np.isnan(seg)):
             continue
         mean = float(np.nanmean(seg))
         std = float(np.nanstd(seg))
-        if std == 0:
+        if std <= _REL_TOL * float(np.nanmax(np.abs(seg))):
             continue
         with np.errstate(invalid="ignore"):
             z = (seg - mean) / std
@@ -91,8 +101,11 @@ def _diff_mad_flags(series: np.ndarray, segments: List[Tuple[int, int]],
 
     Within each segment, first differences are computed and scored as
     ``abs(diff - median) / (1.4826 * MAD)``. Points whose score exceeds
-    ``threshold`` are flagged at the *later* index of the pair. Scores are
-    NaN when MAD = 0 (perfectly regular differences within the segment).
+    ``threshold`` are flagged at the *later* index of the pair. When the
+    MAD is 0 (more than half of the differences are identical, e.g. one step
+    in a flat series) the mean absolute deviation is used instead, as
+    ``abs(diff - median) / (1.2533 * mean_ad)``. Nothing is flagged when all
+    differences are equal.
 
     Parameters
     ----------
@@ -112,21 +125,21 @@ def _diff_mad_flags(series: np.ndarray, segments: List[Tuple[int, int]],
     flags = []
     for start, end in segments:
         seg = series[start:end]
-        if len(seg) < 2:
+        with np.errstate(invalid="ignore"):
+            diffs = np.diff(seg.astype(float))
+        diffs[~np.isfinite(diffs)] = np.nan
+        if np.all(np.isnan(diffs)):
             continue
-        diffs = np.diff(seg.astype(float))
         median = float(np.nanmedian(diffs))
-        mad = float(np.nanmedian(np.abs(diffs - median)))
-        if mad == 0:
-            # Fall back to std when MAD is zero (e.g. a single step in an
-            # otherwise flat series — most diffs are 0, MAD collapses).
-            std = float(np.nanstd(diffs))
-            if std == 0:
+        deviations = np.abs(diffs - median)
+        magnitude = float(np.max(np.abs(seg[np.isfinite(seg)])))
+        tolerance = _REL_TOL * magnitude
+        denom = _MAD_SCALE * float(np.nanmedian(deviations))
+        if denom <= tolerance:
+            denom = _MEAN_AD_SCALE * float(np.nanmean(deviations))
+            if denom <= tolerance:
                 continue
-            denom = _MAD_SCALE * std
-        else:
-            denom = _MAD_SCALE * mad
-        scores = np.abs(diffs - median) / denom
+        scores = deviations / denom
         for offset, score in enumerate(scores):
             if np.isnan(score):
                 continue
@@ -141,6 +154,10 @@ def _pelt_flags(series: np.ndarray, segments: List[Tuple[int, int]],
                 threshold: float) -> List[Dict[str, float]]:
     """
     Detect change points with PELT (requires the ``ruptures`` package).
+
+    Missing values are left out before fitting — PELT cannot handle NaN and
+    returns arbitrary change points if given one — and the results are mapped
+    back to the original rows.
 
     Parameters
     ----------
@@ -163,6 +180,8 @@ def _pelt_flags(series: np.ndarray, segments: List[Tuple[int, int]],
     """
     try:
         import ruptures as rpt
+        from ruptures.exceptions import (BadSegmentationParameters,
+                                         NotEnoughPoints)
     except ImportError:
         raise ImportError(
             "The 'pelt' method requires the 'ruptures' package. "
@@ -171,19 +190,19 @@ def _pelt_flags(series: np.ndarray, segments: List[Tuple[int, int]],
 
     flags = []
     for start, end in segments:
-        seg = series[start:end]
-        if len(seg) < 2:
+        rows = start + np.flatnonzero(np.isfinite(series[start:end]))
+        if len(rows) < 2:
             continue
         try:
-            algo = rpt.Pelt(model="rbf").fit(seg.reshape(-1, 1))
+            algo = rpt.Pelt(model="rbf").fit(series[rows].reshape(-1, 1))
             cps = algo.predict(pen=threshold)
-            # ruptures always appends len(seg) as the last element
+            # ruptures always appends the segment length as the last element
             for cp in cps:
-                abs_idx = start + cp
-                if abs_idx < end:
-                    flags.append({"index": abs_idx,
+                if cp < len(rows):
+                    flags.append({"index": int(rows[cp]),
                                   "score": float("nan")})
-        except Exception as e:
+        except (BadSegmentationParameters, NotEnoughPoints,
+                ValueError) as e:
             warnings.warn(
                 f"PELT failed for segment [{start}, {end}): {e}")
     return flags
@@ -446,6 +465,7 @@ def flag_anomalous_snapshots(
     graph_labels: Optional[List[str]] = None,
     method: str = "zscore",
     threshold: float = 3.0,
+    gap_info: Optional[GapInfo] = None,
 ) -> pd.DataFrame:
     """
     Detect structurally anomalous snapshots from a graph sequence.
@@ -466,6 +486,11 @@ def flag_anomalous_snapshots(
         (``"zscore"`` by default).
     threshold : float, optional
         Detection threshold passed through to :func:`detect_change_points`.
+    gap_info : dict, optional
+        Result of :func:`~temporal_networks.detect_temporal_gaps`. Pass it to
+        choose the time step yourself, e.g. with ``gap_threshold=7`` for
+        weekly data labelled by date. If None (default), gaps are inferred
+        from the label format.
 
     Returns
     -------
@@ -488,8 +513,9 @@ def flag_anomalous_snapshots(
     """
     graph_labels = validate_and_setup_graphs(graphs, graph_labels,
                                              min_length=1)
-    gap_info = detect_temporal_gaps(graph_labels)
+    gap_info = _resolve_gap_info(graph_labels, gap_info)
     props = network_properties(graphs, graph_labels=graph_labels,
-                               visualisation=False, report_gaps=False)
+                               visualisation=False, report_gaps=False,
+                               gap_info=gap_info)
     return detect_change_points(props, method=method, threshold=threshold,
                                 label_col="Graph", gap_info=gap_info)

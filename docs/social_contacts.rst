@@ -133,6 +133,11 @@ continuity of membership is an inference, not an observation. Passing
 ``bridge_gaps=True`` links lineages across the gap and yields six
 lineages instead of eight.
 
+Tracking counts every tie the same: the contact minutes in the edge weights
+are not used. Pass ``use_weights=True`` to use them as tie strength. In this
+simulated study durations do not depend on class, so weighting would only add
+noise and break the groups into more lineages.
+
 The reshuffle itself is recovered from contact patterns alone::
 
      lineage 4 (size 6, continue):

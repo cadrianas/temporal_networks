@@ -10,12 +10,16 @@ def main():
     package_files = {
         path.relative_to(root).as_posix()
         for path in (root / "temporal_networks").rglob("*")
-        if path.is_file() and (path.suffix in {".py", ".pyi"} or path.name == "py.typed")
+        if path.is_file()
+        and (path.suffix in {".py", ".pyi"} or path.name == "py.typed")
     }
     source_files = {
-        "README.md", "LICENSE", "pyproject.toml", "MANIFEST.in", "PKG-INFO", "setup.cfg",
+        "README.md", "LICENSE", "pyproject.toml", "MANIFEST.in", "PKG-INFO",
+        "setup.cfg",
     }
-    metadata_files = {"METADATA", "WHEEL", "RECORD", "top_level.txt", "licenses/LICENSE"}
+    metadata_files = {
+        "METADATA", "WHEEL", "RECORD", "top_level.txt", "licenses/LICENSE",
+    }
     archives = sorted((root / "dist").glob("*"))
     if len(archives) != 2 or {p.suffix for p in archives} != {".gz", ".whl"}:
         raise SystemExit("dist/ must contain exactly one source archive and one wheel")
@@ -36,12 +40,14 @@ def main():
             with zipfile.ZipFile(archive) as wheel:
                 files = {name: wheel.read(name) for name in wheel.namelist()}
             prefix = archive.name.split("-py3-", 1)[0] + ".dist-info/"
-            allowed = required = package_files | {prefix + name for name in metadata_files}
+            allowed = required = package_files | {
+                prefix + name for name in metadata_files}
         else:
             raise SystemExit(f"Unexpected archive: {archive.name}")
         unexpected, missing = set(files) - allowed, required - set(files)
         if unexpected or missing:
-            raise SystemExit(f"{archive.name}: unexpected={sorted(unexpected)}, missing={sorted(missing)}")
+            raise SystemExit(f"{archive.name}: unexpected={sorted(unexpected)}, "
+                             f"missing={sorted(missing)}")
         for name in package_files:
             if files[name] != (root / name).read_bytes():
                 raise SystemExit(f"{archive.name}: stale library file {name}")

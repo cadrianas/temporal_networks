@@ -12,8 +12,13 @@ import igraph as ig
 import plotly.graph_objs as go
 from plotly.offline import plot
 import random
-from typing import Any, List, Optional
-from ._gap_utilities import validate_and_setup_graphs
+from typing import Any, Dict, List, Optional, Tuple
+from ._gap_utilities import (
+    NodeKey,
+    _ensure_parent_dir,
+    _vertex_keys,
+    validate_and_setup_graphs,
+)
 from ._community_utils import _detect_communities
 
 logger = logging.getLogger(__name__)
@@ -46,7 +51,9 @@ def plot_community_evolution(graphs: List[ig.Graph],
         - "leiden"
         - "louvain"
     output_file : str, optional
-        Filename for saving the HTML animation (default: "community_evolution.html")
+        Filename for saving the HTML animation (default:
+        "community_evolution.html" in the working directory). This function
+        always writes a file.
     seed : int, optional
         Seed for community detection and for the random node positions used
         when graphs carry no "x"/"y" vertex attributes. Positions come from a
@@ -77,7 +84,10 @@ def plot_community_evolution(graphs: List[ig.Graph],
     - Pause: Stop animation
     - Restart: Return to first frame
 
-    Node positions are randomly assigned if not present in graph attributes.
+    Edge weights are ignored when communities are detected.
+
+    Node positions are randomly assigned if not present in graph attributes;
+    each node keeps the same position in every frame.
     For better visualization, pre-compute positions (e.g., using Fruchterman-Reingold)
     and store as "x" and "y" vertex attributes.
     """
@@ -108,6 +118,7 @@ def plot_community_evolution(graphs: List[ig.Graph],
         frames=frames
     )
 
+    _ensure_parent_dir(output_file)
     plot(fig, filename=output_file, auto_open=False)
     logger.info("Community evolution animation saved to %s", output_file)
 
@@ -133,6 +144,9 @@ def _create_animation_frames(graphs: List[ig.Graph],
         One frame per successfully rendered graph.
     """
     frames = []
+    # One fallback position per node identity, so a node does not jump
+    # around between frames.
+    fallback_pos: Dict[NodeKey, Tuple[float, float]] = {}
 
     for frame_idx, (graph, partition) in enumerate(zip(graphs, communities_list)):
         if partition is None:
@@ -141,18 +155,19 @@ def _create_animation_frames(graphs: List[ig.Graph],
             continue
 
         try:
+            keys = _vertex_keys(graph)
             if "x" in graph.vs.attributes() and "y" in graph.vs.attributes():
                 pos = [(node["x"], node["y"]) for node in graph.vs]
             else:
-                pos = [(rng.uniform(0, 1), rng.uniform(0, 1))
-                       for _ in graph.vs]
+                for key in keys:
+                    if key not in fallback_pos:
+                        fallback_pos[key] = (rng.uniform(0, 1),
+                                             rng.uniform(0, 1))
+                pos = [fallback_pos[key] for key in keys]
                 logger.info("Frame %d using random positions "
                             "(no x/y vertex attributes)", frame_idx)
 
-            try:
-                community_membership = partition.membership
-            except AttributeError:
-                community_membership = list(partition.membership)
+            community_membership = partition.membership
 
             node_trace = go.Scatter(
                 x=[p[0] for p in pos],
@@ -165,8 +180,8 @@ def _create_animation_frames(graphs: List[ig.Graph],
                     showscale=True,
                     colorbar=dict(title="Community")
                 ),
-                text=[f"Node {i} (Community {community_membership[i]})"
-                      for i in range(len(pos))],
+                text=[f"Node {key} (Community {community_membership[i]})"
+                      for i, key in enumerate(keys)],
                 hoverinfo="text",
                 name=f"Frame {frame_idx + 1}"
             )
@@ -253,7 +268,7 @@ def _create_animation_layout(algo_name: str, frames: List[go.Frame]) -> go.Layou
                         "method": "animate"
                     },
                     {
-                        "args": [["Frame 1"], {
+                        "args": [[frames[0].name], {
                             "frame": {"duration": 0, "redraw": True},
                             "mode": "immediate",
                         }],
