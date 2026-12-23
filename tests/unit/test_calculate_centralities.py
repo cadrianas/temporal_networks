@@ -1,3 +1,4 @@
+import contextlib
 import unittest
 from unittest.mock import patch
 import os
@@ -77,14 +78,11 @@ class TestCalculateCentralities(unittest.TestCase):
         """Default save_path is None: nothing lands in the CWD."""
         g = ig.Graph(n=3, edges=[(0, 1), (1, 2)])
         g.vs["name"] = ["a", "b", "c"]
-        cwd = os.getcwd()
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                os.chdir(tmp)
-                calculate_centralities([g], graph_labels=["2024-01"])
-                self.assertEqual(os.listdir(tmp), [])
-        finally:
-            os.chdir(cwd)
+        # Leave the folder before it is deleted: Windows cannot delete the
+        # current working directory.
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            calculate_centralities([g], graph_labels=["2024-01"])
+            self.assertEqual(os.listdir(tmp), [])
 
     def test_visualize_without_save_path_warns(self):
         g = ig.Graph(n=3, edges=[(0, 1), (1, 2)])
