@@ -20,10 +20,11 @@ import igraph as ig
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
+    _ensure_parent_dir,
     detect_temporal_gaps,
     print_gap_report,
     plot_with_gap_handling,
@@ -84,6 +85,8 @@ def vertex_properties(graphs: List[ig.Graph],
         If not provided, defaults to "Graph 1", "Graph 2", etc.
     filename : str, optional
         CSV filename for saving results. If None, results are not saved.
+        Written inside ``save_path`` when that is given; missing folders are
+        created.
     save_path : str, optional
         Directory for saving visualizations. If None (default), plots
         are not saved. Plot files are named ``{node_name}_{property}.pdf``;
@@ -124,7 +127,10 @@ def vertex_properties(graphs: List[ig.Graph],
     - Centrality: degree, closeness, betweenness, eigenvector, PageRank,
       harmonic, eccentricity
     - Local structure: clustering coefficient, constraint
-    - Importance: authority score, hub score, coreness
+    - Importance: authority score, hub score (directed graphs only), coreness
+
+    All measures ignore edge weights, even if the graphs have a ``weight``
+    attribute.
 
     Temporal Gaps:
 
@@ -149,6 +155,7 @@ def vertex_properties(graphs: List[ig.Graph],
     if filename:
         save_path_file = os.path.join(save_path, filename) if save_path else filename
         try:
+            _ensure_parent_dir(save_path_file)
             properties_df.to_csv(save_path_file, index=False)
             logger.info("Vertex properties saved to %s", save_path_file)
         except OSError as e:
@@ -223,75 +230,37 @@ def _compute_vertex_properties(graphs: List[ig.Graph], node_name: str,
         # Record graph name
         properties["Graph"].append(graph_name)
 
-        # Compute and store centrality measures
-        try:
-            properties["Degree_Centrality"].append(graph.degree()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Degree_Centrality"].append(np.nan)
-
-        try:
-            properties["Closeness_Centrality"].append(graph.closeness()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Closeness_Centrality"].append(np.nan)
-
-        try:
-            properties["Betweenness_Centrality"].append(graph.betweenness()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Betweenness_Centrality"].append(np.nan)
-
-        try:
-            properties["Eigenvector_Centrality"].append(
-                graph.eigenvector_centrality()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Eigenvector_Centrality"].append(np.nan)
-
-        try:
-            properties["PageRank"].append(graph.pagerank()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["PageRank"].append(np.nan)
-
-        try:
-            properties["Harmonic_Centrality"].append(
-                graph.harmonic_centrality()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Harmonic_Centrality"].append(np.nan)
-
-        try:
-            properties["Eccentricity"].append(graph.eccentricity()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Eccentricity"].append(np.nan)
-
-        try:
-            properties["Clustering_Coefficient"].append(
-                graph.transitivity_local_undirected()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Clustering_Coefficient"].append(np.nan)
-
-        try:
-            properties["Constraint"].append(graph.constraint()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Constraint"].append(np.nan)
-
-        try:
-            properties["Coreness"].append(graph.coreness()[node_index])
-        except _COMPUTE_ERRORS:
-            properties["Coreness"].append(np.nan)
-
+        # Compute and store each measure; a failure is reported, not hidden
+        measures: Dict[str, Callable[[], List[Any]]] = {
+            "Degree_Centrality": graph.degree,
+            "Closeness_Centrality": graph.closeness,
+            "Betweenness_Centrality": graph.betweenness,
+            "PageRank": graph.pagerank,
+            "Harmonic_Centrality": graph.harmonic_centrality,
+            "Eccentricity": graph.eccentricity,
+            "Clustering_Coefficient": graph.transitivity_local_undirected,
+            "Constraint": graph.constraint,
+            "Coreness": graph.coreness,
+        }
+        # Undefined for graphs with no edges
+        if graph.ecount() > 0:
+            measures["Eigenvector_Centrality"] = graph.eigenvector_centrality
         # HITS hub/authority scores are only meaningful for directed graphs
         if graph.is_directed():
-            try:
-                properties["Authority_Score"].append(
-                    graph.authority_score()[node_index])
-            except _COMPUTE_ERRORS:
-                properties["Authority_Score"].append(np.nan)
+            measures["Authority_Score"] = graph.authority_score
+            measures["Hub_Score"] = graph.hub_score
 
-            try:
-                properties["Hub_Score"].append(graph.hub_score()[node_index])
-            except _COMPUTE_ERRORS:
-                properties["Hub_Score"].append(np.nan)
-        else:
-            properties["Authority_Score"].append(np.nan)
-            properties["Hub_Score"].append(np.nan)
+        for column in properties:
+            if column == "Graph":
+                continue
+            value = np.nan
+            if column in measures:
+                try:
+                    value = measures[column]()[node_index]
+                except _COMPUTE_ERRORS as e:
+                    warnings.warn(f"{column} failed on graph {graph_name}: "
+                                  f"{e}; reporting NaN")
+            properties[column].append(value)
 
     # Convert to DataFrame
     return pd.DataFrame(properties)

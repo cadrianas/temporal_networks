@@ -90,7 +90,8 @@ print(bdf[["entity", "n_events", "burstiness"]])
 # Burstiness B: -1 = perfectly regular, 0 = Poisson-like, +1 = bursty
 ```
 
-No files are written unless you pass `save_path`.
+No files are written unless you pass `save_path` or `filename` (the one
+exception is `plot_community_evolution()`, which always writes its HTML file).
 
 ## What's in the package
 
@@ -168,15 +169,36 @@ skipped period as a gap. Gap-straddling results are reported as `NaN` rather
 than computed across missing data, and plots break the line at each gap so
 no false continuity is implied.
 
+The cadence comes from the label *format*, not from the spacing of your data:
+weekly snapshots labelled `2024-01-01`, `2024-01-08`, … are read as daily data
+with a gap at every step (a warning says so). Label them `2024-W01`,
+`2024-W02`, … instead.
+
+## Limits to keep in mind
+
+- **Edge weights** are used only by `communities_measures()` and, with
+  `use_weights=True`, `track_communities()`. Every other measure counts each
+  edge the same.
+- **Inactive nodes stay in the snapshot.** Ingested snapshots share one vertex
+  set, so nodes without contacts in a period lower the density, make the
+  snapshot disconnected, and count as communities of size 1.
+- **An empty period and an unobserved period look the same** in an event
+  table: both are reported as gaps.
+- **Burstiness needs several events.** An edge seen only twice has one interval
+  and always gets B = −1.
+
+[Conventions and limits](https://temporal-networks.readthedocs.io/en/latest/conventions.html)
+explains these and the exact path definitions.
+
 ## Tutorials
 
 Two domain walkthroughs show the package on a complete dataset:
 
-- [Face-to-face contacts in a school](examples/example_social_contacts.py)
+- [Face-to-face contacts in a school](https://github.com/cadrianas/temporal_networks/blob/main/examples/example_social_contacts.py)
   ([docs](https://temporal-networks.readthedocs.io/en/latest/social_contacts.html))
   — a proximity study with an unobserved holiday break: ingestion from a
   contact log, community tracking across the break, and burstiness of ties
-- [Agent-based epidemic modelling](examples/example_epidemic_abm.py)
+- [Agent-based epidemic modelling](https://github.com/cadrianas/temporal_networks/blob/main/examples/example_epidemic_abm.py)
   ([docs](https://temporal-networks.readthedocs.io/en/latest/epidemic_abm.html))
   — contact data from an SIR agent-based model whose tracing programme is
   suspended for fifteen days: change-point detection around an
@@ -185,21 +207,25 @@ Two domain walkthroughs show the package on a complete dataset:
 
 Reference walkthroughs covering the API surface:
 
-- [Full integration walkthrough](examples/example_full_integration.py) —
+- [Full integration walkthrough](https://github.com/cadrianas/temporal_networks/blob/main/examples/example_full_integration.py) —
   one non-trivial temporal network (two communities, a broker snapshot, an
   anomaly, and a gap) threaded through **every** public function, with
   asserted invariants
-- [New features walkthrough](examples/example_specs_01_02_03.py) —
+- [New features walkthrough](https://github.com/cadrianas/temporal_networks/blob/main/examples/example_specs_01_02_03.py) —
   ingestion, snapshot stability, and burstiness on a named-node sequence
   with a deliberate gap
-- [Synthetic data walkthrough](examples/example_1_synthetic.py) —
+- [Synthetic data walkthrough](https://github.com/cadrianas/temporal_networks/blob/main/examples/example_1_synthetic.py) —
   gap-aware analysis comparing continuous and seasonal datasets
 
 ## Reproducibility
 
-To reproduce the synthetic results and gap-aware visualizations:
+The example scripts are in the repository, not in the PyPI package, so clone
+it first. To reproduce the synthetic results and gap-aware visualizations:
 
 ```bash
+git clone https://github.com/cadrianas/temporal_networks
+cd temporal_networks
+pip install -e .
 python examples/example_social_contacts.py
 python examples/example_epidemic_abm.py
 python examples/example_full_integration.py
@@ -248,14 +274,16 @@ If you use `temporal_networks` in your research, please cite:
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
+Contributions are welcome. See [CONTRIBUTING.md](https://github.com/cadrianas/temporal_networks/blob/main/CONTRIBUTING.md) for
 instructions on setting up a development environment and running the test
 suite locally. Everyone taking part is expected to follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+[Code of Conduct](https://github.com/cadrianas/temporal_networks/blob/main/CODE_OF_CONDUCT.md).
+Changes are listed in the
+[changelog](https://github.com/cadrianas/temporal_networks/blob/main/CHANGELOG.md).
 
-The test suite covers 84% of the package's statements; CI fails if coverage
+The test suite covers 88% of the package's statements; CI fails if coverage
 drops below 80%.
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE) for details.
+GPL-3.0. See [LICENSE](https://github.com/cadrianas/temporal_networks/blob/main/LICENSE) for details.

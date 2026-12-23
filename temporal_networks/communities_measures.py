@@ -20,7 +20,7 @@ import igraph as ig
 import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Dict, List, Optional
-from ._community_utils import _ALGORITHM_KWARGS, _seeded_igraph_rng
+from ._community_utils import _partition_graph, _seeded_igraph_rng
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
@@ -33,16 +33,11 @@ from ._gap_utilities import (
 
 logger = logging.getLogger(__name__)
 
-# All supported algorithms, mapping public name -> igraph method name.
-_AVAILABLE_ALGORITHMS = {
-    "leiden": "community_leiden",
-    "louvain": "community_multilevel",
-    "walktrap": "community_walktrap",
-    "fast_greedy": "community_fastgreedy",
-    "label_prop": "community_label_propagation",
-    "spinglass": "community_spinglass",
-    "infomap": "community_infomap",
-}
+# All supported algorithms (names understood by ``_partition_graph``).
+_AVAILABLE_ALGORITHMS = [
+    "leiden", "louvain", "walktrap", "fast_greedy", "label_prop",
+    "spinglass", "infomap",
+]
 
 # Spinglass raises on any disconnected graph, and real temporal snapshots
 # are usually disconnected, so it is opt-in rather than default.
@@ -148,6 +143,12 @@ def communities_measures(graphs: List[ig.Graph],
       opt-in via ``algorithms``)
     - Infomap: Information-theoretic approach
 
+    If the graphs have a ``weight`` edge attribute it is used as tie
+    strength. Isolated nodes each count as a community of size 1, so
+    snapshots that share a vertex set (as built by
+    :func:`~temporal_networks.snapshots_from_events`) include one such
+    community per inactive node.
+
     Temporal Gaps:
 
     - Automatically analyzes temporal labels for gaps
@@ -168,72 +169,42 @@ def communities_measures(graphs: List[ig.Graph],
     if save_path is not None:
         os.makedirs(save_path, exist_ok=True)
 
-    # Resolve and validate the algorithm selection. Some algorithms
-    # require undirected graphs, so graphs are converted as needed below.
+    # Resolve and validate the algorithm selection.
     if algorithms is None:
         algorithms = list(_DEFAULT_ALGORITHMS)
     unknown = [a for a in algorithms if a not in _AVAILABLE_ALGORITHMS]
     if unknown:
         raise ValueError(
             f"Unknown algorithm(s) {unknown}. Available: "
-            f"{list(_AVAILABLE_ALGORITHMS)}")
-    community_algorithms = [(name, _AVAILABLE_ALGORITHMS[name])
-                            for name in algorithms]
+            f"{_AVAILABLE_ALGORITHMS}")
 
     results = {}
 
     # Apply each algorithm
-    for algo_name, algo_func in community_algorithms:
+    for algo_name in algorithms:
         logger.info("Processing algorithm: %s", algo_name)
         all_communities = []
         num_communities_list = []
-
-        algo_kwargs = _ALGORITHM_KWARGS.get(algo_name, {})
 
         # Apply algorithm to each graph
         for graph_idx, graph in enumerate(graphs):
             graph_label = graph_labels[graph_idx]
 
             try:
-                # Convert to undirected for algorithms that require it.
-                # community_multilevel (louvain) and community_leiden are
-                # modularity-based and only operate on undirected graphs.
-                g = graph.copy()
-                if g.is_directed() and algo_func in {"community_walktrap",
-                                                      "community_fastgreedy",
-                                                      "community_label_propagation",
-                                                      "community_spinglass",
-                                                      "community_multilevel",
-                                                      "community_leiden"}:
-                    g = g.as_undirected()
-
-                # Simplify graph to remove multi-edges and loops
-                g.simplify(multiple=True, loops=True, combine_edges=dict(weight="sum"))
-
-                # Get weights if available
-                weights = g.es["weight"] if "weight" in g.es.attributes() else None
-
                 # Get node labels
-                if "name" in g.vs.attributes():
-                    node_labels = g.vs["name"]
-                elif "label" in g.vs.attributes():
-                    node_labels = g.vs["label"]
+                if "name" in graph.vs.attributes():
+                    node_labels = graph.vs["name"]
+                elif "label" in graph.vs.attributes():
+                    node_labels = graph.vs["label"]
                 else:
-                    node_labels = [f"Node_{i}" for i in range(g.vcount())]
+                    node_labels = [f"Node_{i}"
+                                   for i in range(graph.vcount())]
 
                 # Detect communities using the specified algorithm
                 try:
                     with _seeded_igraph_rng(seed):
-                        method = getattr(g, algo_func)
-                        if algo_func in {"community_walktrap",
-                                         "community_fastgreedy"}:
-                            partition = method(
-                                weights=weights).as_clustering()
-                        elif algo_func == "community_infomap":
-                            partition = method(edge_weights=weights)
-                        else:
-                            partition = method(weights=weights,
-                                               **algo_kwargs)
+                        partition = _partition_graph(
+                            graph, algo_name, use_weights=True)
                 except _COMPUTE_ERRORS as e:
                     warnings.warn(f"Algorithm {algo_name} failed on "
                                   f"graph {graph_label}: {e}; skipping "

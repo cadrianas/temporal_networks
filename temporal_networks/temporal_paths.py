@@ -141,7 +141,8 @@ def _bfs_from_source(
     allow_wait : bool
         If True, a reached node can use edges in later snapshots.
         If False, a reached node can only use edges in the snapshot
-        immediately after it was reached.
+        immediately after it was reached. A node may then be reached again
+        later, and every such visit can be continued.
     cross_gaps : bool
         If False, paths are confined to single continuous segments.
 
@@ -163,18 +164,24 @@ def _bfs_from_source(
             # gap, but the source starts fresh paths within this segment.
             segment_arrival = {source: t}
 
+        if not allow_wait:
+            # Strict: only nodes reached at exactly step t may move, and a
+            # node reached earlier may be reached again. Skipping those
+            # later visits would miss valid paths that continue from them.
+            moved = {v: t + 1 for u, v in _edges_keyed(graph)
+                     if u in segment_arrival}
+            for v, step in moved.items():
+                first_arrival.setdefault(v, step)
+            segment_arrival = moved
+            continue
+
         # Only nodes reached BEFORE this snapshot may move, so arrivals
         # are buffered and merged after the sweep.
         new_arrivals: Dict[NodeKey, int] = {}
         for u, v in _edges_keyed(graph):
             if v in segment_arrival or v in new_arrivals:
                 continue
-            if allow_wait:
-                can_move = u in segment_arrival
-            else:
-                # Strict: u may only move at the step right after arrival.
-                can_move = segment_arrival.get(u) == t
-            if can_move:
+            if u in segment_arrival:
                 new_arrivals[v] = t + 1
                 if v not in first_arrival:
                     first_arrival[v] = t + 1
@@ -282,8 +289,9 @@ def temporal_reachability(
         Labels for each snapshot. If None, defaults to "Graph 1", etc.
     allow_wait : bool, optional
         If True (default), a reached node may wait and use edges in later
-        snapshots. If False, paths are strict: each node must move at the
-        next available snapshot after it is reached.
+        snapshots. If False, paths are strict: every hop must use the
+        snapshot immediately after the previous one, starting from the first
+        snapshot of a continuous segment. Strict paths may revisit nodes.
     cross_gaps : bool, optional
         If False (default), time-respecting paths cannot cross detected
         temporal gaps; paths within a single continuous segment remain
@@ -609,6 +617,11 @@ def temporal_betweenness(
     in undirected static betweenness). "Foremost" paths are those achieving
     the earliest arrival, consistent with the latency used by
     :func:`temporal_distances` and :func:`temporal_closeness`.
+
+    Only *prefix-foremost* paths are counted: every intermediate node must
+    also be reached at its own earliest arrival. A path that reaches an
+    intermediate node later than necessary, but still arrives at the target
+    on time, is not counted.
 
     Examples
     --------

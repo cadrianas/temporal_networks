@@ -23,6 +23,7 @@ from typing import List, Optional
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
+    _ensure_parent_dir,
     detect_temporal_gaps,
     print_gap_report,
     plot_with_gap_handling,
@@ -212,6 +213,7 @@ def network_properties(graphs: List[ig.Graph],
     # Save to CSV if requested
     if filename:
         try:
+            _ensure_parent_dir(filename)
             network_data.to_csv(filename, index=False)
             logger.info("Network properties saved to %s", filename)
         except OSError as e:

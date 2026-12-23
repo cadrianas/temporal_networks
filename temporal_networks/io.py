@@ -32,6 +32,22 @@ __all__ = [
 _FREQ_ALIAS = {"M": "ME", "Q": "QE", "Y": "YE", "A": "YE"}
 
 
+def _node_ids_as_str(column: pd.Series) -> pd.Series:
+    """
+    Cast an endpoint column to string node names.
+
+    Whole-number floats lose their ``.0``: pandas turns an integer id column
+    into floats as soon as one value is missing, so the same node could
+    otherwise be called ``"1"`` as a source and ``"1.0"`` as a target.
+    """
+    def as_name(value: object) -> str:
+        if isinstance(value, (float, np.floating)) and value.is_integer():
+            return str(int(value))
+        return str(value)
+
+    return pd.Series([as_name(v) for v in column], dtype=object)
+
+
 def _period_to_label(ts: pd.Timestamp, freq: str,
                      label_format: Optional[str]) -> str:
     """
@@ -98,13 +114,20 @@ def snapshots_from_events(
         Event table with at least the time, source, and target columns.
     time_col : str
         Name of the timestamp column (parseable by ``pandas.to_datetime``).
+        Numeric columns are rejected: pandas would read ``2019`` as 2019
+        nanoseconds after 1970, so convert years or Unix times first.
+        Time-zone-aware timestamps are binned by their local wall time.
     source_col, target_col : str
         Names of the endpoint columns. Values are cast to ``str`` and used as
-        vertex names.
+        vertex names (whole-number floats such as ``1.0`` become ``"1"``).
+        Missing values are rejected.
     freq : str, optional
         Pandas offset alias for the bin width (default ``"M"`` = monthly).
         Common values: ``"D"`` daily, ``"W"`` weekly, ``"M"`` monthly,
-        ``"Q"`` quarterly, ``"Y"`` yearly.
+        ``"Q"`` quarterly, ``"Y"`` yearly. Bins shorter than a day are not
+        supported, because labels have at most daily resolution. Multiples
+        such as ``"2W"`` do bin correctly, but the gap detector assumes one
+        period per label and reports every step as a gap (with a warning).
     directed : bool, optional
         If True, build directed graphs and treat ``(u, v)`` and ``(v, u)`` as
         distinct (default False).
@@ -132,7 +155,8 @@ def snapshots_from_events(
     ------
     ValueError
         If a required column is missing, ``df`` is empty, the time column
-        cannot be parsed or contains missing timestamps (``NaT``), no
+        is numeric, cannot be parsed or contains missing timestamps
+        (``NaT``), an endpoint or weight is missing, no
         non-empty bins are produced, or ``label_format`` produces duplicate
         or unparseable labels.
 
@@ -161,6 +185,17 @@ def snapshots_from_events(
     if df.empty:
         raise ValueError("df is empty; nothing to bin into snapshots")
 
+    # pd.to_datetime reads bare numbers as nanoseconds since 1970, so a
+    # column of years or step numbers would land in one 1970 bin.
+    if pd.api.types.infer_dtype(df[time_col], skipna=True) in (
+            "integer", "floating", "mixed-integer-float", "decimal",
+            "boolean"):
+        raise ValueError(
+            f"'{time_col}' is numeric, which is ambiguous as a time. Convert "
+            f"it first, e.g. df[{time_col!r}].astype(str) for years or "
+            f"pd.to_datetime(df[{time_col!r}], unit='s') for Unix "
+            f"timestamps.")
+
     try:
         times = pd.to_datetime(df[time_col])
     except (ValueError, TypeError, OverflowError) as e:
@@ -180,16 +215,34 @@ def snapshots_from_events(
             f"them before calling snapshots_from_events, e.g. "
             f"df.dropna(subset=[{time_col!r}]).")
 
+    # Bin by local wall time: Series.values would convert to UTC and move
+    # events near midnight into the neighbouring bin.
+    if isinstance(times.dtype, pd.DatetimeTZDtype):
+        times = times.dt.tz_localize(None)
+
+    # A missing endpoint would otherwise become a node called "nan" while
+    # the event itself is dropped.
+    for col in (source_col, target_col):
+        n_missing = int(df[col].isna().sum())
+        if n_missing:
+            raise ValueError(
+                f"{n_missing} of {len(df)} rows have no value in '{col}', "
+                f"e.g. at index {df.index[df[col].isna()][:3].tolist()}. "
+                f"Drop or fill them before calling snapshots_from_events, "
+                f"e.g. df.dropna(subset=[{col!r}]).")
+
+    src_names = _node_ids_as_str(df[source_col])
+    dst_names = _node_ids_as_str(df[target_col])
+
     # Union vertex set across the whole stream, in deterministic order, so
     # every snapshot shares the same node identities.
-    node_series = pd.concat([df[source_col], df[target_col]], ignore_index=True)
-    node_ids = sorted({str(n) for n in node_series})
+    node_ids = sorted(set(src_names) | set(dst_names))
     index_of = {n: i for i, n in enumerate(node_ids)}
 
     work = pd.DataFrame({
         "t": times.values,
-        "src": df[source_col].astype(str).values,
-        "dst": df[target_col].astype(str).values,
+        "src": src_names.values,
+        "dst": dst_names.values,
     })
     if weight_col is not None:
         try:
@@ -197,6 +250,12 @@ def snapshots_from_events(
         except (ValueError, TypeError) as e:
             raise ValueError(
                 f"weight_col '{weight_col}' is not numeric: {e}") from e
+        n_missing = int(work["w"].isna().sum())
+        if n_missing:
+            raise ValueError(
+                f"{n_missing} of {len(df)} rows have no value in "
+                f"weight_col '{weight_col}'; they would silently count as "
+                f"0. Drop or fill them first.")
 
     norm_freq = _FREQ_ALIAS.get(str(freq).upper(), freq)
 
@@ -242,6 +301,11 @@ def snapshots_from_events(
     labels = [label for label, _ in periods]
 
     if len(set(labels)) != len(labels):
+        if label_format is None:
+            raise ValueError(
+                f"freq={freq!r} is finer than its labels: several bins share "
+                f"a label such as {labels[0]!r}. Bins shorter than a day are "
+                f"not supported; use freq='D' or coarser.")
         raise ValueError(
             "label_format produced duplicate labels for distinct time bins; "
             "choose a finer label_format for this freq.")
@@ -298,6 +362,19 @@ def snapshots_from_edgelist(
         One graph per non-empty time bin.
     graph_labels : list of str
         Chronological labels, one per graph.
+
+    Examples
+    --------
+    >>> import os, tempfile
+    >>> from temporal_networks import snapshots_from_edgelist
+    >>> csv = "date,u,v\\n2024-01-05,a,b\\n2024-02-02,b,c\\n"
+    >>> with tempfile.TemporaryDirectory() as folder:
+    ...     path = os.path.join(folder, "events.csv")
+    ...     with open(path, "w") as f:
+    ...         _ = f.write(csv)
+    ...     graphs, labels = snapshots_from_edgelist(path, "date", "u", "v")
+    >>> labels
+    ['2024-01', '2024-02']
     """
     df = pd.read_csv(path)
     return snapshots_from_events(

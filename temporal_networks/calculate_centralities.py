@@ -20,10 +20,11 @@ import warnings
 import igraph as ig
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import List, Optional
+from typing import Any, Callable, List, Optional
 from ._gap_utilities import (
     GapInfo,
     _COMPUTE_ERRORS,
+    _ensure_parent_dir,
     detect_temporal_gaps,
     print_gap_report,
     plot_with_gap_handling,
@@ -101,6 +102,7 @@ def calculate_centralities(graphs: List[ig.Graph],
     Notes
     -----
     Centrality measures computed:
+
     - Degree: Number of direct connections
     - Closeness: Average distance to all other nodes
     - Betweenness: Number of shortest paths node lies on
@@ -110,8 +112,13 @@ def calculate_centralities(graphs: List[ig.Graph],
     - Eccentricity: Greatest distance to any other node
     - Clustering Coefficient: Tendency of neighbors to be connected
     - HITS Authority/Hub: Measures from hyperlink-induced topic search
+      (directed graphs only; missing for undirected graphs)
+
+    All measures ignore edge weights, even if the graphs have a ``weight``
+    attribute.
 
     Temporal Gaps:
+
     - Automatically analyzes temporal labels for gaps
     - Reports if data has missing periods
     - Temporal plots preserve gaps as visual breaks
@@ -149,65 +156,37 @@ def calculate_centralities(graphs: List[ig.Graph],
                 f"Graph {graph_name} has no 'name' or 'label' attribute. "
                 "Using node indices.")
 
-        # Compute centrality measures
-        try:
-            degree_centrality = graph.degree()
-        except _COMPUTE_ERRORS:
-            degree_centrality = [None] * n
+        def _measure(name: str, compute: Callable[[], List[Any]]) -> List[Any]:
+            """Run one measure; warn and return None for every node if it fails."""
+            try:
+                return compute()
+            except _COMPUTE_ERRORS as e:
+                warnings.warn(f"{name} failed on graph {graph_name}: {e}; "
+                              f"reporting missing values")
+                return [None] * n
 
-        try:
-            closeness_centrality = graph.closeness()
-        except _COMPUTE_ERRORS:
-            closeness_centrality = [None] * n
+        undefined: List[Any] = [None] * n
 
-        try:
-            betweenness_centrality = graph.betweenness(directed=graph.is_directed())
-        except _COMPUTE_ERRORS:
-            betweenness_centrality = [None] * n
-
+        degree_centrality = _measure("Degree", graph.degree)
+        closeness_centrality = _measure("Closeness", graph.closeness)
+        betweenness_centrality = _measure(
+            "Betweenness",
+            lambda: graph.betweenness(directed=graph.is_directed()))
         # Eigenvector centrality is undefined for graphs with no edges
-        if graph.ecount() > 0:
-            try:
-                eigenvector_centrality = graph.eigenvector_centrality()
-            except _COMPUTE_ERRORS:
-                eigenvector_centrality = [None] * n
-        else:
-            eigenvector_centrality = [None] * n
-
-        try:
-            pagerank = graph.pagerank()
-        except _COMPUTE_ERRORS:
-            pagerank = [None] * n
-
-        try:
-            harmonic_centrality = graph.harmonic_centrality()
-        except _COMPUTE_ERRORS:
-            harmonic_centrality = [None] * n
-
-        try:
-            eccentricity = graph.eccentricity()
-        except _COMPUTE_ERRORS:
-            eccentricity = [None] * n
-
-        try:
-            clustering_coefficient = graph.transitivity_local_undirected()
-        except _COMPUTE_ERRORS:
-            clustering_coefficient = [None] * n
-
+        eigenvector_centrality = (
+            _measure("Eigenvector centrality", graph.eigenvector_centrality)
+            if graph.ecount() > 0 else undefined)
+        pagerank = _measure("PageRank", graph.pagerank)
+        harmonic_centrality = _measure("Harmonic centrality",
+                                       graph.harmonic_centrality)
+        eccentricity = _measure("Eccentricity", graph.eccentricity)
+        clustering_coefficient = _measure(
+            "Clustering coefficient", graph.transitivity_local_undirected)
         # HITS hub/authority scores are only meaningful for directed graphs
-        if graph.is_directed():
-            try:
-                authority_score = graph.authority_score()
-            except _COMPUTE_ERRORS:
-                authority_score = [None] * n
-
-            try:
-                hub_score = graph.hub_score()
-            except _COMPUTE_ERRORS:
-                hub_score = [None] * n
-        else:
-            authority_score = [None] * n
-            hub_score = [None] * n
+        authority_score = (_measure("HITS authority", graph.authority_score)
+                           if graph.is_directed() else undefined)
+        hub_score = (_measure("HITS hub", graph.hub_score)
+                     if graph.is_directed() else undefined)
 
         # For each node, store all centrality measures
         for node_idx, node_label in enumerate(node_labels):
@@ -234,6 +213,7 @@ def calculate_centralities(graphs: List[ig.Graph],
     # Save to CSV if requested
     if filename:
         try:
+            _ensure_parent_dir(filename)
             centralities_df.to_csv(filename, index=False)
             logger.info("Centralities results saved to %s", filename)
         except OSError as e:

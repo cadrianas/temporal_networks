@@ -61,4 +61,5 @@ single function:
   intervention, and time-respecting paths that do not assume the
   unobserved period away.
 
-See the :doc:`api` for full parameter documentation.
+See :doc:`conventions` for how to read the results, and the :doc:`api` for full
+parameter documentation.

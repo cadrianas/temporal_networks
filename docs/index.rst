@@ -35,6 +35,7 @@ lines across missing periods.
    :maxdepth: 2
    :caption: Reference
 
+   conventions
    api
 
 Citation

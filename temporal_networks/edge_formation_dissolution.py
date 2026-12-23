@@ -110,6 +110,7 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
         - Edges_Formed_Percent: Percentage change relative to previous graph
         - Edges_Dissolved_Percent: Percentage change relative to previous graph
 
+        Percentages are NaN when the previous graph has no edges.
         Gap-straddling pairs are NaN (which makes the count columns float
         for gapped data).
 
@@ -176,11 +177,11 @@ def compute_edge_dynamics(graphs: List[ig.Graph],
             prev_edge_count = len(prev_edges)
             formed_percent = (
                 (num_formed / prev_edge_count * 100)
-                if prev_edge_count > 0 else 0
+                if prev_edge_count > 0 else np.nan
             )
             dissolved_percent = (
                 (num_dissolved / prev_edge_count * 100)
-                if prev_edge_count > 0 else 0
+                if prev_edge_count > 0 else np.nan
             )
 
             dynamics_data.append({

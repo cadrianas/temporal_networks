@@ -7,8 +7,9 @@ each one evolves — born, dies, continues, merges, or splits (Palla et al.;
 Greene et al.).
 
 KEY FEATURES:
-- Reuses the shared ``_detect_communities`` helper, so detection is identical
-  to ``plot_community_evolution`` / ``communities_measures``.
+- Reuses the shared ``_detect_communities`` helper, so detection matches
+  ``plot_community_evolution``, and ``communities_measures`` when
+  ``use_weights=True``.
 - Matches communities by Jaccard overlap of member node-keys
   (``_vertex_keys``), so identity is consistent across snapshots regardless of
   vertex ordering.
@@ -101,6 +102,7 @@ def track_communities(
     bridge_gaps: bool = False,
     report_gaps: bool = False,
     seed: Optional[int] = None,
+    use_weights: bool = False,
 ) -> pd.DataFrame:
     """
     Match communities across snapshots and label lifecycle events.
@@ -138,6 +140,11 @@ def track_communities(
         are stochastic, so without a seed (default ``None``) their results can
         differ between runs. When a seed is given, igraph's default generator
         (Python's :mod:`random` module) is restored afterwards.
+    use_weights : bool, optional
+        If True, use the ``weight`` edge attribute as tie strength during
+        detection, as :func:`~temporal_networks.communities_measures` does.
+        If False (default), every edge counts the same. Has no effect with
+        ``algorithm="edge_betweenness"``.
 
     Returns
     -------
@@ -156,6 +163,11 @@ def track_communities(
 
     Notes
     -----
+    Isolated nodes each form a community of size 1. Snapshots built by
+    :func:`~temporal_networks.snapshots_from_events` share one vertex set, so
+    a node that is inactive in a period appears as such a community; filter
+    on ``size > 1`` to look at groups only.
+
     Events are classified by match multiplicity, in priority order: a
     community with two or more predecessors is a ``merge``; one whose single
     predecessor also produced other communities is a ``split``; one with no
@@ -182,7 +194,8 @@ def track_communities(
         print_gap_report(graph_labels, gap_info)
     gap_ends = {g["end_idx"] for g in gap_info.get("gaps", [])}
 
-    partitions, _ = _detect_communities(graphs, algorithm, seed=seed)
+    partitions, _ = _detect_communities(graphs, algorithm, seed=seed,
+                                        use_weights=use_weights)
 
     # Per-snapshot communities as member-key sets.
     comms: List[List[Set[NodeKey]]] = [
@@ -300,6 +313,22 @@ def plot_community_lineage(
     Returns
     -------
     None
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import igraph as ig
+    >>> from temporal_networks import (detect_temporal_gaps,
+    ...                                plot_community_lineage,
+    ...                                track_communities)
+    >>> g = ig.Graph(n=6, edges=[(0, 1), (1, 2), (0, 2),
+    ...                          (3, 4), (4, 5), (3, 5)])
+    >>> labels = ["2024-01", "2024-02"]
+    >>> lineages = track_communities([g, g.copy()], graph_labels=labels)
+    >>> with tempfile.TemporaryDirectory() as folder:
+    ...     plot_community_lineage(lineages, labels,
+    ...                            detect_temporal_gaps(labels),
+    ...                            save_path=folder)
     """
     if save_path is None:
         return

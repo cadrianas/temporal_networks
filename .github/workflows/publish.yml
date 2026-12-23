@@ -46,7 +46,7 @@ jobs:
         run: python -m pytest tests/ --tb=short
       - name: Check lint and types
         run: |
-          ruff check temporal_networks/ examples/ benchmarks/
+          ruff check .
           mypy temporal_networks/
       - name: Build documentation
         run: sphinx-build -W --keep-going -b html docs docs/_build/html
